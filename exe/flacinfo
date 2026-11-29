@@ -1,0 +1,8 @@
+#!/usr/bin/env ruby
+
+require 'flacinfo'
+
+ARGV.each do |filename|
+  FlacInfo.new(filename).meta_flac
+  puts
+end
