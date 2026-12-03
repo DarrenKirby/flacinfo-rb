@@ -32,7 +32,7 @@ class FlacInfo
     def self.from_scratch(attributes: {})
       # Type 6 is PICTURE
       # need a calculate_size method here
-      header = FakeHeader.new(type: 6, block_size: 0, offset: nil, is_last:true)
+      header = FakeHeader.new(type: 6, block_size: 0, offset: nil, is_last: true)
 
       instance = new(nil, header)
 

@@ -7,6 +7,9 @@ class FlacInfo
   # The presence of one of these types likely indicates an invalid block, but we present it as unknown to be future-proof,
   # that is, the spec recommends ignoring blocks we don't understand.
   class Unknown < Block
+    FIELDS = %w[offset block_size].freeze
+    BLOCK_NAME = 'UNKNOWN'
+
     def initialize(io, header)
       super(header)
       @io = io

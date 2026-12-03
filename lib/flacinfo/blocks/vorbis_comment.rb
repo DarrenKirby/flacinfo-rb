@@ -39,18 +39,18 @@ class FlacInfo
       instance
     end
 
-    def add_comment(str)
-      @comment << str
-      split_comment(str) # Add to tags hash.
-      @dirty = true
-    end
-
-    def delete_comment(key)
-      # Remove all matching strings from the array (e.g. "Artist=...")
-      @comment.reject! { |c| c.start_with?("#{key}=") }
-      @tags.delete(key) # Remove it from the hash
-      @dirty = true
-    end
+    # def add_comment(str)
+    #   @comment << str
+    #   split_comment(str) # Add to tags hash.
+    #   @dirty = true
+    # end
+    #
+    # def delete_comment(key)
+    #   # Remove all matching strings from the array (e.g. "Artist=...")
+    #   @comment.reject! { |c| c.start_with?("#{key}=") }
+    #   @tags.delete(key) # Remove it from the hash
+    #   @dirty = true
+    # end
 
     private
 
@@ -85,6 +85,9 @@ class FlacInfo
         @comment[n] = @io.read(length).force_encoding('UTF-8')
         n += 1
       end
+
+      # Ensure comment array is immutable
+      @comment.freeze
 
       split_comments
     rescue StandardError => e

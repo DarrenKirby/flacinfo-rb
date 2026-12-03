@@ -77,7 +77,7 @@ class FlacInfo
 
     def parse_application
       @id = @io.read(4).unpack1('H*')
-      @name = APP_ID[@id].to_s
+      @name = APP_ID[@id.upcase].to_s
 
       #  We only know how to parse data from 'Flac File'...
       if @id == '41544348'

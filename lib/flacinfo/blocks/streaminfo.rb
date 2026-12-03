@@ -51,7 +51,7 @@ class FlacInfo
       # 128 bits :: MD5 signature of the unencoded audio data.
       @md5 = @io.read(16).unpack1('H32')
     rescue StandardError => e
-      raise FlacInfoReadError, "Could not parse METADATA_BLOCK_STREAMINFO: #{e.message}"
+      raise FlacInfo::ReadError, "Could not parse METADATA_BLOCK_STREAMINFO: #{e.message}"
     end
 
     # Return a byte-representation of the stream marker, STREAMINFO header, and STREAMINFO block. The only thing that
