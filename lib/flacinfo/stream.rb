@@ -93,6 +93,7 @@ class FlacInfo
     private
 
     def read_header
+      # TODO: raise FlacInfo::ReadError on bad files.
       header = BlockHeader.read(@io)
       klass = BLOCK_TYPES.fetch(header.type, Unknown)
       @blocks << klass.new(@io, header)
@@ -102,7 +103,7 @@ class FlacInfo
     def parse_file
       stream_marker = @io.read(4)
       #  First 4 bytes must be 0x66, 0x4C, 0x61, and 0x43
-      raise FlacInfoReadError, "#{@filename} does not appear to be a valid Flac file" if stream_marker != 'fLaC'
+      raise FlacInfo::ReadError, "#{@filename} does not appear to be a valid Flac file" if stream_marker != 'fLaC'
 
       last = 0
       last = read_header until last == 1
@@ -119,7 +120,7 @@ class FlacInfo
       outfile = filename || @filename
 
       # The type-checker was complaining, so we'll be defensive.
-      raise FlacInfoWriteError, 'Frame data offset is missing' if @frame_data_offset.nil?
+      raise FlacInfo::WriteError, 'Frame data offset is missing' if @frame_data_offset.nil?
 
       # Create a temporary file to safely stream the new data into.
       # This prevents us from corrupting the original file if the process crashes halfway through.
@@ -143,7 +144,7 @@ class FlacInfo
         FileUtils.mv(temp_file.path, outfile)
       end
     rescue StandardError => e
-      raise FlacInfoWriteError, "error writing flac file: #{e.message}"
+      raise FlacInfo::WriteError, "error writing flac file: #{e.message}"
     end
   end
 end

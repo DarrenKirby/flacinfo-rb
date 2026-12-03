@@ -18,7 +18,7 @@ class FlacInfo
       type = block_header & 0x7F
       # 7-126 are reserved, and will be implemented as Unknown.
       # 127 is explicitly labelled as 'invalid' by the spec.
-      raise FlacInfoReadError, 'Invalid block header type' if type == 127
+      raise FlacInfo::ReadError, 'Invalid block header type' if type == 127
 
       # block_size = "\u0000#{io.read(3)}".unpack1('N')
       block_size = io.read(3).unpack('Cn')[1]
