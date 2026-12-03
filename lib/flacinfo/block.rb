@@ -14,6 +14,11 @@ class Block
     @block_size = header.block_size
     @offset     = header.offset
     @is_last    = header.is_last
+    @dirty      = false
+  end
+
+  def dirty?
+    @dirty
   end
 
   def block_name
@@ -25,6 +30,8 @@ class Block
   end
 
   def each
+    return enum_for(:each) unless block_given?
+
     self.class::FIELDS.each do |field|
       yield field, public_send(field)
     end
@@ -37,9 +44,9 @@ class Block
   end
 
   def [](key)
+    raise FlacInfo::Error, "No such key: #{key}" unless fields.include?(key)
+
     public_send(key.to_sym)
-  rescue NoMethodError
-    raise FlacInfoError, "No such key: #{key}"
   end
 
   def inspect
