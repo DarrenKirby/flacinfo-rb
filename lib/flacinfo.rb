@@ -27,8 +27,7 @@ require_relative 'flacinfo/stream'
 require_relative 'flacinfo/meta_flac_printer'
 require_relative 'flacinfo/deprecated'
 
-# Used for tags['vendor_tag']
-FLAC_INFO_VERSION = '1.1.0'
+FLAC_INFO_VERSION = '2.0.0'
 
 # FlacInfo presents the public interface.
 #
@@ -150,7 +149,8 @@ class FlacInfo
   #
   # 'picture' returns the first PICTURE block found directly, or nil if there are none.
   def picture
-    @flac.picture
+    Deprecation.warn('FlacInfo#picture', 'FlacInfo#pictures')
+    pictures.each_with_index.to_h { |p, i| [i + 1, p.to_h] }.merge('n' => pictures.size)
   end
 
   # 'pictures' returns an array of all PICTURE blocks found, empty if none present.
@@ -188,6 +188,12 @@ class FlacInfo
     MetaFlacPrinter.new(@flac, $stdout, :vorbis_comment).print
     # @flac.vorbis_comment.each_pair { |key, val| puts "#{key}: #{val}" }
     nil
+  end
+
+  # Deprecated alias for print_vorbis_comment
+  def print_tags
+    Deprecation.warn('FlacInfo#print_tags', 'FlacInfo#print_vorbis_comment')
+    print_vorbis_comment
   end
 
   # Pretty print streaminfo hash.
@@ -236,7 +242,7 @@ class FlacInfo
   # Raises FlacInfoError if METADATA_BLOCK_PICTURE is not present.
   #
   def print_picture
-    raise FlacInfo::Error, 'METADATA_BLOCK_PICTURE not present' if pictures.nil?
+    raise FlacInfo::Error, 'METADATA_BLOCK_PICTURE not present' if pictures.empty?
 
     MetaFlacPrinter.new(@flac, $stdout, :pictures).print
     nil
@@ -267,7 +273,7 @@ class FlacInfo
   # if there is no Flac File data present.
   # TODO: allow for dumping any sort of APPLICATION block.
   def raw_data_dump(outfile = nil)
-    raise FlacInfoError, 'Flac File data not present' if flac_file == {}
+    raise FlacInfo::Error, 'Flac File data not present' if flac_file == {}
 
     if outfile.nil?
       puts @flac_file['raw_data']
@@ -296,7 +302,7 @@ class FlacInfo
   # extension appended. The argument to ':n' is which image to write in case of multiples.
   # TODO: extract this logic into the Picture class.
   def write_picture(args = {})
-    raise FlacInfoError, 'There is no METADATA_BLOCK_PICTURE' if pictures.nil?
+    raise FlacInfo::Error, 'There is no METADATA_BLOCK_PICTURE' if pictures.nil?
 
     n = if args.key?(:n)
           args[:n]
@@ -342,10 +348,12 @@ class FlacInfo
   # Returns true if write was successful, false otherwise. If the optional 'filename' is passed to the method, then the
   # flac will be written to that file. Otherwise, the original input file will be overwritten in-place.
   #
-  def write_file!(filename = nil)
+  def write_file(filename = nil)
     @flac.write_file_to_disk(filename)
     true
   end
+
+  alias write_file! write_file
 
   # Returns true if @tags[tag] has a value, false otherwise.
   #
@@ -369,7 +377,7 @@ class FlacInfo
   #
   def comment_add(str)
     if str !~ /\w=/ #  We accept 'name=' in case you want to leave the value empty
-      raise FlacInfoError, "comments must be in the form 'name=value'"
+      raise FlacInfo::Error, "comments must be in the form 'name=value'"
     end
 
     # Find the existing block, or tell Stream to create one and return it
