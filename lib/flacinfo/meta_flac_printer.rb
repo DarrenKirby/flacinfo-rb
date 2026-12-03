@@ -116,17 +116,17 @@ class MetaFlacPrinter
     @io.puts "  is CD: #{@block.is_cd}"
     @io.puts "  number of tracks: #{@block.cuesheet_tracks.size}"
     @block.cuesheet_tracks.each_with_index do |ct, i|
-      puts "    track[#{i}]"
-      puts "      offset: #{ct.offset}"
-      puts "      number: #{ct.track_number}"
-      puts "      ISRC: #{ct.isrc}"
-      puts "      type: #{ct.type}"
-      puts "      pre-emphasis: #{ct.preemphasis}"
-      puts "      number of index.points: #{ct.indices.size}"
+      @io.puts "    track[#{i}]"
+      @io.puts "      offset: #{ct.offset}"
+      @io.puts "      number: #{ct.track_number}"
+      @io.puts "      ISRC: #{ct.isrc}"
+      @io.puts "      type: #{ct.type}"
+      @io.puts "      pre-emphasis: #{ct.preemphasis}"
+      @io.puts "      number of index.points: #{ct.indices.size}"
       ct.indices.each_with_index do |idx, j|
-        puts "        index[#{j}]"
-        puts "          offset: #{idx[0]}"
-        puts "          number: #{idx[1]}"
+        @io.puts "        index[#{j}]"
+        @io.puts "          offset: #{idx[0]}"
+        @io.puts "          number: #{idx[1]}"
       end
     end
   end
