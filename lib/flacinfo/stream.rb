@@ -16,7 +16,7 @@ class FlacInfo
     attr_reader :blocks
 
     def initialize(path)
-      @filename = path.freeze
+      @filename = path.to_s.dup.freeze
       @blocks = []
       @frame_data_offset = nil
       @io = File.open(@filename, 'rb')
@@ -66,11 +66,38 @@ class FlacInfo
       paddings.first
     end
 
+    def dirty?
+      @blocks.any?(&:dirty?)
+    end
+
+    def path
+      @filename
+    end
+
+    # payload offset if the file were saved right now
+    def offset_of(block)
+      pos = 4                       # "fLaC"
+      @blocks.each do |b|
+        pos += 4                    # block header
+        return pos if b.equal?(block)
+
+        pos += b.block_size
+      end
+      nil
+    end
+
+    def add_padding(size)
+      new_block = Padding.from_scratch(size)
+      new_block.owner = self
+      @blocks << new_block
+      new_block
+    end
+
     def create_comment_block
-      @blocks.last.is_last = false
+      @blocks.last.is_last = 0
       new_block = VorbisComment.from_scratch
       @blocks << new_block
-      # Return the instance so the UI wrapper can call .add_comment on it
+      # Return the instance.
       new_block
     end
 
@@ -78,22 +105,24 @@ class FlacInfo
       if app_id == 0x41544348 # FlacFile
         # TODO: build the correct header and prefix payload with it.
       end
-      @blocks.last.is_last = false
+      @blocks.last.is_last = 0
       new_block = Application.from_scratch(app_id, payload)
       @blocks << new_block
+      # Return the instance
+      new_block
     end
 
     def write_file_to_disk(filename)
-      # TODO
+      return unless dirty? || File.expand_path(filename) != File.expand_path(@filename)
+
       # We need to determine if we are writing in-place, or to a new file. In case of the former, we need to determine
       # whether our metadata fits in-place before the audio frames, or whether we need a complete rewrite.
-      raise NotImplementedError
+      write_tmp_file(filename)
     end
 
     private
 
     def read_header
-      # TODO: raise FlacInfo::ReadError on bad files.
       header = BlockHeader.read(@io)
       klass = BLOCK_TYPES.fetch(header.type, Unknown)
       @blocks << klass.new(@io, header)
@@ -103,7 +132,7 @@ class FlacInfo
     def parse_file
       stream_marker = @io.read(4)
       #  First 4 bytes must be 0x66, 0x4C, 0x61, and 0x43
-      raise FlacInfo::ReadError, "#{@filename} does not appear to be a valid Flac file" if stream_marker != 'fLaC'
+      raise ReadError, "#{@filename} does not appear to be a valid Flac file" if stream_marker != 'fLaC'
 
       last = 0
       last = read_header until last == 1
@@ -112,6 +141,7 @@ class FlacInfo
       # We don't need to keep this in memory
       @frame_data_offset = @io.tell
       @frame_data_offset.freeze
+    ensure
       @io.close
     end
 
@@ -120,7 +150,7 @@ class FlacInfo
       outfile = filename || @filename
 
       # The type-checker was complaining, so we'll be defensive.
-      raise FlacInfo::WriteError, 'Frame data offset is missing' if @frame_data_offset.nil?
+      raise WriteError, 'Frame data offset is missing' if @frame_data_offset.nil?
 
       # Create a temporary file to safely stream the new data into.
       # This prevents us from corrupting the original file if the process crashes halfway through.
@@ -144,7 +174,7 @@ class FlacInfo
         FileUtils.mv(temp_file.path, outfile)
       end
     rescue StandardError => e
-      raise FlacInfo::WriteError, "error writing flac file: #{e.message}"
+      raise WriteError, "error writing flac file: #{e.message}"
     end
   end
 end
