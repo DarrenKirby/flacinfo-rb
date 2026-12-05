@@ -88,6 +88,8 @@ class FlacInfo
     rescue StandardError => e
       raise FlacInfoReadError, "Could not parse METADATA_BLOCK_APPLICATION: #{e.message}"
     end
+
+    # TODO: define serialize method
   end
 end
 

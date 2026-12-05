@@ -76,7 +76,7 @@ class FlacInfo
 
     def serialize(filename)
       data = build_block_header(@type, @block_size, @is_last)
-      data + File.binread(filename, @block_size, @offset)
+      data + original_payload(filename)
     end
   end
 

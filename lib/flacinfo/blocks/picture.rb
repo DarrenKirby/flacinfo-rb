@@ -3,21 +3,21 @@
 require_relative '../block'
 
 class FlacInfo
-  # This block is for storing pictures associated with the file, most commonly cover art from CDs. There may be more than
-  # one PICTURE block in a file. The picture format is similar to the APIC frame in ID3v2. The PICTURE block has a type,
-  # MIME type, and UTF-8 description like ID3v2, and supports external linking via URL (though this is discouraged). The
-  # differences are that there is no uniqueness constraint on the description field, and the MIME type is mandatory. The
-  # FLAC PICTURE block also includes the resolution, colour depth, and palette size so that the client can search for a
-  # suitable picture without having to scan them all.
+  # This block is for storing pictures associated with the file, most commonly cover art from CDs. There may be more
+  # than one PICTURE block in a file. The picture format is similar to the APIC frame in ID3v2. The PICTURE block has a
+  # type, MIME type, and UTF-8 description like ID3v2, and supports external linking via URL (though this is
+  # discouraged). The differences are that there is no uniqueness constraint on the description field, and the MIME type
+  # is mandatory. The FLAC PICTURE block also includes the resolution, colour depth, and palette size so that the client
+  # can search for a suitable picture without having to scan them all.
   class Picture < Block
     attr_reader :type_int, :type_string, :description_string, :mime_type, :colour_depth, :n_colours, :width, :height,
                 :raw_data_offset, :raw_data_length
 
-    PICTURE_TYPE = ['Other', '32x32 pixels file icon', 'Other file icon', 'Cover (front)', 'Cover (back)', 'Leaflet page',
-                    'Media', 'Lead artist/lead performer/soloist', 'Artist/performer', 'Conductor', 'Band/Orchestra',
-                    'Composer', 'Lyricist/text writer', 'Recording Location', 'During recording', 'During performance',
-                    'Movie/video screen capture', 'A bright coloured fish', 'Illustration', 'Band/artist logotype',
-                    'Publisher/Studio logotype'].freeze
+    PICTURE_TYPE = ['Other', '32x32 pixels file icon', 'Other file icon', 'Cover (front)', 'Cover (back)',
+                    'Leaflet page', 'Media', 'Lead artist/lead performer/soloist', 'Artist/performer', 'Conductor',
+                    'Band/Orchestra', 'Composer', 'Lyricist/text writer', 'Recording Location', 'During recording',
+                    'During performance', 'Movie/video screen capture', 'A bright coloured fish', 'Illustration',
+                    'Band/artist logotype', 'Publisher/Studio logotype'].freeze
     FIELDS = %w[offset block_size type_int type_string description_string mime_type colour_depth n_colours width height
                 raw_data_offset raw_data_length].freeze
     BLOCK_NAME = 'PICTURE'
@@ -25,8 +25,7 @@ class FlacInfo
     def initialize(io, header)
       super(header)
       @io = io
-      @new = false
-      parse_picture
+      parse_picture unless new_block?
     end
 
     def self.from_scratch(attributes: {})
@@ -50,9 +49,15 @@ class FlacInfo
       instance
     end
 
-    # def to_h
-    #   FIELDS.to_h { |field| [field, public_send(field)] }
-    # end
+    def serialize(filename)
+      data = build_block_header(@type, @block_size, @is_last)
+      if @source_offset.nil?
+        # What we do?
+      else
+        data += original_payload(filename)
+      end
+      data
+    end
 
     private
 
@@ -75,15 +80,6 @@ class FlacInfo
       raise FlacInfoReadError, "Could not parse METADATA_BLOCK_PICTURE: #{e.message}"
     end
 
-    def serialize(filename)
-      data = build_block_header(@type, @block_size, @is_last)
-      if @new
-        # What we do?
-      else
-        data += File.binread(filename, @block_size, @offset)
-      end
-      data
-    end
   end
 end
 

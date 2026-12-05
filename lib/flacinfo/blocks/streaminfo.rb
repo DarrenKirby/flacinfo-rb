@@ -3,9 +3,9 @@
 require_relative '../block'
 
 class FlacInfo
-  # This block has information about the whole stream, like sample rate, number of channels, total number of samples, etc.
-  # It must be present as the first metadata block in the stream. Other metadata blocks may follow, and ones that the
-  # decoder doesn't understand, it will skip.
+  # This block has information about the whole stream, like sample rate, number of channels, total number of samples,
+  # etc. It must be present as the first metadata block in the stream. Other metadata blocks may follow, and ones that
+  # the decoder doesn't understand, it will skip.
   class Streaminfo < Block
     attr_reader :minimum_block, :maximum_block, :minimum_frame, :maximum_frame, :samplerate, :channels, :bits_per_sample,
                 :total_samples, :md5
@@ -18,6 +18,16 @@ class FlacInfo
       super(header)
       @io = io
       parse_streaminfo
+    end
+
+    # Return a byte-representation of the stream marker, STREAMINFO header, and STREAMINFO block. The only thing that
+    # could have possibly changed is whether it's the last block or not. Size and content is persistent no matter what
+    # else in the Stream object may have changed, so we just read it from the original file.
+    def serialize(filename)
+      payload = ''.b
+      payload << 'fLaC'
+      payload << build_block_header(@type, @block_size, @is_last)
+      payload << original_payload(filename)
     end
 
     private
@@ -54,16 +64,6 @@ class FlacInfo
       raise FlacInfo::ReadError, "Could not parse METADATA_BLOCK_STREAMINFO: #{e.message}"
     end
 
-    # Return a byte-representation of the stream marker, STREAMINFO header, and STREAMINFO block. The only thing that
-    # could have possibly changed is whether it's the last block or not. Size and content is persistent no matter what
-    # else in the Stream object may have changed, so we just read it from the original file.
-    def serialize(filename)
-      payload = ''.b
-      payload << 'fLaC'
-      payload << build_block_header(@type, @block_size, @is_last)
-      payload << File.binread(filename, @block_size, @offset)
-    end
   end
-
 end
 

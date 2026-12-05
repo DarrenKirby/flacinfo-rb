@@ -15,9 +15,21 @@ class FlacInfo
     def initialize(io, header)
       super(header)
       @io = io
-      @new = false
-      @dirty = false
-      parse_padding
+      parse_padding unless new_block?
+    end
+
+    def self.from_scratch(size)
+      new(nil, FakeHeader.new(type: 1, block_size: size, offset: nil, is_last: 1))
+    end
+
+    def resize(size)
+      @block_size = size
+      @dirty = true
+    end
+
+    def serialize(filename, last)
+      payload = dirty? ? "\0".b * @block_size : original_payload(filename)
+      build_block_header(@type, payload.bytesize, last) + payload
     end
 
     private
@@ -25,16 +37,10 @@ class FlacInfo
     def parse_padding
       # Padding is just zero-bytes * block_size, so there's nothing really to parse. We just need to fast-forward to the
       # end of the padding block.
-      print @block_size
       @io.seek(@block_size, IO::SEEK_CUR)
     rescue StandardError => e
-      raise FlacInfoReadError, "Could not parse METADATA_BLOCK_PADDING: #{e.message}"
+      raise ReadError, "Could not parse METADATA_BLOCK_PADDING: #{e.message}"
     end
 
-    def serialize
-      data = build_block_header(@type, @block_size, @is_last)
-      data + "\0" * @block_size
-    end
   end
 end
-
