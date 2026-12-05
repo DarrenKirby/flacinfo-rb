@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-# FlacInfo is free software. No warranty is provided and the author
-# cannot accept responsibility for lost or damaged files.
+# FlacInfo is free software. No warranty is provided and the author cannot accept responsibility for lost or damaged
+# files.
 #
 # * Licence:: GPL2
 # * Author:: Darren Kirby (mailto:darren@dragonbyte.ca)
@@ -26,25 +26,27 @@ require_relative 'flacinfo/blocks'
 require_relative 'flacinfo/stream'
 require_relative 'flacinfo/meta_flac_printer'
 require_relative 'flacinfo/deprecated'
+require_relative 'flacinfo/tags'
 
 FLAC_INFO_VERSION = '2.0.0'
 
-# FlacInfo presents the public interface.
-#
-# STREAMINFO is the only block guaranteed to be present in the Flac file.
-# The following 11 accessors will be present but return `nil` if the associated block is not present in the Flac file.
-# All except for `tags` may be accessed using either the dot operator:
-#
-#    `FlacInfo.streaminfo.block_size => 34`
-#
-# Or using Hash syntax:
-#
-#    `FlacInfo.streaminfo['block_size'] => 34`
-#
-# All 'offset' and 'block_size' values do not include the block header regardless of the block type. All block headers
-# are 4 bytes no matter the type, so if you need the offset including the header, subtract 4. If you need the size
-# including the header, add 4.
+# Class FlacInfo represents the public interface.
 class FlacInfo
+  ##### Accessor methods - These methods return data structures which hold the internal state of the various metadata
+  # blocks which are currently present. On instantiation, they will model the blocks present in the loaded file.
+  # However, if any mutating methods are called, they will automatically return the updated, internal values.
+  # All except for `tags` may be accessed using either the dot operator:
+  #
+  #    `FlacInfo.streaminfo.block_size => 34`
+  #
+  # Or using Hash syntax:
+  #
+  #    `FlacInfo.streaminfo['block_size'] => 34`
+  #
+  # All 'offset' and 'block_size' values do not include the block header regardless of the block type. All block headers
+  # are 4 bytes no matter the type, so if you need the offset including the header, subtract 4. If you need the size
+  # including the header, add 4.
+
   # Access to values extracted from the STREAMINFO block. The fields are:
   # * `offset` - The STREAMINFO block's offset from the beginning of the file (not including the block header).
   # * `block_size` - The size of the STREAMINFO block (not including the block header).
@@ -88,9 +90,14 @@ class FlacInfo
     @flac.vorbis_comment
   end
 
-  # Hash of each `comment` value separated into `key => value` pairs.
+  # TODO: document the tags interface
   def tags
-    @flac.vorbis_comment.tags
+    @tags ||= Tags.new(self)
+  end
+
+  # :nodoc: For Tags only.
+  def ensure_vorbis_comment
+    @flac.vorbis_comment || @flac.create_comment_block
   end
 
   # Values extracted from the APPLICATION block(s). Keys are:
@@ -131,6 +138,7 @@ class FlacInfo
     @flac.cuesheet
   end
 
+  # TODO: stale docs
   # Values extracted from one or more PICTURE blocks. This hash always includes the key 'n' which is the number
   # of PICTURE blocks found, else '0'. For each block found there will be an integer key starting from 1. Each of these
   # is a hash which contains the keys:
@@ -147,12 +155,6 @@ class FlacInfo
   # * 'raw_data_offset' - The raw picture data's offset from the beginning of the file.
   # * 'raw_data_length' - The length of the picture data in bytes.
   #
-  # 'picture' returns the first PICTURE block found directly, or nil if there are none.
-  def picture
-    Deprecation.warn('FlacInfo#picture', 'FlacInfo#pictures')
-    pictures.each_with_index.to_h { |p, i| [i + 1, p.to_h] }.merge('n' => pictures.size)
-  end
-
   # 'pictures' returns an array of all PICTURE blocks found, empty if none present.
   def pictures
     @flac.pictures
@@ -165,6 +167,17 @@ class FlacInfo
   def flac_file
     @flac.flac_file
   end
+  ##### End accessor methods
+
+  # A simple flag which gets set when any metadata blocks are modified or deleted.
+  def dirty?
+    @flac.dirty?
+  end
+
+  # Returns the PATH of the parsed flac file.
+  def path
+    @flac.path
+  end
 
   # FlacInfo is the class for parsing Flac files.
   #
@@ -175,6 +188,10 @@ class FlacInfo
     parse_flac_meta_blocks
   end
 
+  ##### Printers - These methods pretty print metadata blocks individually, or collectively via `meta_flac`. They mimic
+  # the output of `metaflac --list`, but do not reproduce it exactly. They are intended for quick inspection only, and
+  # the output of these methods should not be considered stable or fixed.
+
   # Pretty print tags hash.
   #
   # :call-seq:
@@ -183,17 +200,10 @@ class FlacInfo
   # Raises FlacInfoError if METADATA_BLOCK_VORBIS_COMMENT is not present.
   #
   def print_vorbis_comment
-    raise FlacInfo::Error, 'METADATA_BLOCK_VORBIS_COMMENT not present' if tags.nil?
+    raise Error, 'METADATA_BLOCK_VORBIS_COMMENT not present' if vorbis_comment.nil?
 
     MetaFlacPrinter.new(@flac, $stdout, :vorbis_comment).print
-    # @flac.vorbis_comment.each_pair { |key, val| puts "#{key}: #{val}" }
     nil
-  end
-
-  # Deprecated alias for print_vorbis_comment
-  def print_tags
-    Deprecation.warn('FlacInfo#print_tags', 'FlacInfo#print_vorbis_comment')
-    print_vorbis_comment
   end
 
   # Pretty print streaminfo hash.
@@ -202,6 +212,7 @@ class FlacInfo
   #   FlacInfo.print_streaminfo   -> nil
   #
   def print_streaminfo
+    # We've already explicitly checked for STREAMINFO presence.
     MetaFlacPrinter.new(@flac, $stdout, :streaminfo).print
     nil
   end
@@ -214,7 +225,7 @@ class FlacInfo
   # Raises FlacInfoError if METADATA_BLOCK_SEEKTABLE is not present.
   #
   def print_seektable
-    raise FlacInfo::Error, 'METADATA_BLOCK_SEEKTABLE not present' if seektable.nil?
+    raise Error, 'METADATA_BLOCK_SEEKTABLE not present' if seektable.nil?
 
     MetaFlacPrinter.new(@flac, $stdout, :seektable).print
     nil
@@ -228,7 +239,7 @@ class FlacInfo
   # Raises FlacInfoError if METADATA_BLOCK_CUESHEET is not present.
   #
   def print_cuesheet
-    raise FlacInfo::Error, 'METADATA_BLOCK_CUESHEET not present' if cuesheet.nil?
+    raise Error, 'METADATA_BLOCK_CUESHEET not present' if cuesheet.nil?
 
     MetaFlacPrinter.new(@flac, $stdout, :cuesheet).print
     nil
@@ -242,7 +253,7 @@ class FlacInfo
   # Raises FlacInfoError if METADATA_BLOCK_PICTURE is not present.
   #
   def print_picture
-    raise FlacInfo::Error, 'METADATA_BLOCK_PICTURE not present' if pictures.empty?
+    raise Error, 'METADATA_BLOCK_PICTURE not present' if pictures.empty?
 
     MetaFlacPrinter.new(@flac, $stdout, :pictures).print
     nil
@@ -262,31 +273,7 @@ class FlacInfo
     end
   end
 
-  # Dumps the contents of flac_file['raw_data']
-  #
-  # :call-seq:
-  #   FlacInfo.raw_data_dump()          -> nil
-  #   FlacInfo.raw_data_dump(outfile)   -> nil
-  #
-  # If passed with 'outfile', the data will be written to a file with that name
-  # otherwise it is written to the console (even if binary!). Raises FlacInfoError
-  # if there is no Flac File data present.
-  # TODO: allow for dumping any sort of APPLICATION block.
-  def raw_data_dump(outfile = nil)
-    raise FlacInfo::Error, 'Flac File data not present' if flac_file == {}
-
-    if outfile.nil?
-      puts @flac_file['raw_data']
-    else
-      f = if @flac_file['mime_type'] =~ /text/
-            File.new(outfile, 'w')
-          else
-            File.new(outfile, 'wb')
-          end
-      f.write(@flac_file['raw_data'])
-      f.close
-    end
-  end
+  ##### Writers - These two methods extract and write raw data from PICTURE and APPLICATION blocks to disk.
 
   # Writes embedded images to a file
   #
@@ -302,7 +289,7 @@ class FlacInfo
   # extension appended. The argument to ':n' is which image to write in case of multiples.
   # TODO: extract this logic into the Picture class.
   def write_picture(args = {})
-    raise FlacInfo::Error, 'There is no METADATA_BLOCK_PICTURE' if pictures.nil?
+    raise Error, 'There is no METADATA_BLOCK_PICTURE' if pictures.nil?
 
     n = if args.key?(:n)
           args[:n]
@@ -311,14 +298,14 @@ class FlacInfo
         end
 
     #  "image/jpeg" => "jpeg"
-    extension = @picture[n]['mime_type'].split('/')[1]
+    extension = @flac.pictures[n]['mime_type'].split('/')[1]
 
     outfile = if !args.key?(:outfile)
-                if [nil, ''].include?(@tags['album'])
+                if [nil, ''].include?(tags['album'])
                   "flac_image#{n}.#{extension}"
                 else
                   #  Try to use contents of "album" tag for the filename
-                  "#{@tags['album']}#{n}.#{extension}"
+                  "#{tags['album']}#{n}.#{extension}"
                 end
               else
                 "#{args[:outfile]}.#{extension}"
@@ -329,8 +316,8 @@ class FlacInfo
 
     out_p.binmode #  For Windows folks...
 
-    in_p.seek(@picture[n]['raw_data_offset'], IO::SEEK_SET)
-    raw_data = in_p.read(@picture[n]['raw_data_length'])
+    in_p.seek(@flac.pictures[n]['raw_data_offset'], IO::SEEK_SET)
+    raw_data = in_p.read(@flac.pictures[n]['raw_data_length'])
     out_p.write(raw_data)
 
     in_p.close
@@ -339,75 +326,34 @@ class FlacInfo
     nil
   end
 
-  # Writes any changes to disk
-  #
-  # :call-seq:
-  #   FlacInfo.write_file!             -> bool
-  #   FlacInfo.write_file(filename)!   -> bool
-  #
-  # Returns true if write was successful, false otherwise. If the optional 'filename' is passed to the method, then the
-  # flac will be written to that file. Otherwise, the original input file will be overwritten in-place.
-  #
-  def write_file(filename = nil)
-    @flac.write_file_to_disk(filename)
-    true
+  def write_application(dest, index = 0)
+    raise NotImplementedError
   end
 
-  alias write_file! write_file
+  ##### Mutating methods - These methods edit, add, or delete metadata blocks such that the file must be saved or
+  # re-written via write_file to be persistent. That said, the result of these calls is propagated immediately via the
+  # internal state, such that further calls to inspection methods do indicate the changes.
 
-  # Returns true if @tags[tag] has a value, false otherwise.
-  #
-  # :call-seq:
-  #   FlacInfo.hastag?(tag)   -> bool
-  #
-  def hastag?(tag)
-    return false if tags.nil?
+  def add_padding(size = 4096)
+    raise Error 'Size must be between 0 and 16777215' if size.negative? || size > 0xFFFFFF
 
-    @flac.vorbis_comment[tag] ? true : false
+    @flac.add_padding(size)
   end
 
-  # Adds a new comment to the comment array
-  #
-  # :call-seq:
-  #   FlacInfo.comment_add(str)   -> bool
-  #
-  # 'str' must be in the form 'name=value', or 'name=' if you want to
-  # set an empty value for a particular tag. Returns 'true' if successful,
-  # false otherwise.
-  #
-  def comment_add(str)
-    if str !~ /\w=/ #  We accept 'name=' in case you want to leave the value empty
-      raise FlacInfo::Error, "comments must be in the form 'name=value'"
-    end
-
-    # Find the existing block, or tell Stream to create one and return it
-    block = @flac.vorbis_comment || @flac.create_comment_block
-
-    # Tell the block to update itself
-    block.add_comment(str)
-
-    true
+  def delete_padding(index = 0)
+    @flac.delete_padding(index)
   end
 
-  # Deletes a comment from the comment array
-  #
-  # :call-seq:
-  #   FlacInfo.comment_del(str)   -> bool
-  #
-  # If 'str' is in the form 'name=value' only exact matches
-  # will be deleted. If 'str' is in the form 'name' any and all
-  # comments named 'name' will be deleted. Returns 'true' if a
-  # comment was deleted, false otherwise. Remember to call
-  # 'update!' to write changes to the file.
-  #
-  def comment_del(key)
-    block = @flac.vorbis_comment
+  def resize_padding(index = 0, size = 4096)
+    raise NotImplementedError
+  end
 
-    # If there is no Vorbis block, there's nothing to delete!
-    return false if block.nil?
+  def add_picture
+    raise NotImplementedError
+  end
 
-    block.delete_comment(key)
-    true
+  def delete_picture
+    raise NotImplementedError
   end
 
   # Adds an APPLICATION block to the file.
@@ -421,7 +367,7 @@ class FlacInfo
   # this field, registered or not. 'payload' is a binary string
   # of the raw data to embed in the block.
   def add_application(app_id = 0, payload = ''.b)
-    create_application_block(app_id, payload)
+    @flac.create_application_block(app_id, payload)
     true
   end
 
@@ -442,10 +388,92 @@ class FlacInfo
   # This method only requires a filename as argument. The header values
   # will be calculated internally.
   def add_flacfile(file)
-    payload = Open.binread(file)
-    create_application_block(0x41544348, payload)
+    payload = File.binread(file)
+    @flac.create_application_block(0x41544348, payload)
     true
   end
+
+  def delete_application
+    raise NotImplementedError
+  end
+
+  # Writes any changes to disk
+  #
+  # :call-seq:
+  #   FlacInfo.write_file             -> bool
+  #   FlacInfo.write_file(filename)   -> bool
+  #
+  # Returns true if write was successful, false otherwise. If the optional 'filename' is passed to the method, then the
+  # flac will be written to that file. Otherwise, the original input file will be overwritten in-place.
+  #
+  def write_file(filename = nil)
+    @flac.write_file_to_disk(filename)
+    true
+  end
+
+  ##### Deprecated methods - The following methods are deprecated and will be removed in any 3.0.0 release of
+  # FlacInfo-rb. Using these methods will result in a deprecation warning being printed, which will point to the
+  # preferred method to use instead. To discourage their use, these methods do not have RDoc documentation as the rest
+  # of the API methods do.
+  def hastag?(name) # :nodoc:
+    Deprecation.warn('FlacInfo#hastag?', 'FlacInfo#tags.key?')
+    tags.key?(name)
+  end
+
+  def comment_add(str) # :nodoc:
+    Deprecation.warn('FlacInfo#comment_add', 'FlacInfo#tags.add')
+    name, sep, value = str.to_s.partition('=')          # splits on the FIRST '='
+    raise FlacInfoError, 'comment must be NAME=VALUE' if sep.empty?
+
+    tags.add(name, value)                               # "K=" gives value ""
+    true
+  end
+
+  def comment_del(str) # :nodoc:
+    Deprecation.warn('FlacInfo#comment_del', 'FlacInfo#tags.delete')
+    name, sep, value = str.to_s.partition('=')
+    removed = sep.empty? ? tags.delete(name) : tags.delete(name, value)
+    !removed.empty?
+  end
+
+  # Deprecated alias for print_vorbis_comment
+  def print_tags # :nodoc:
+    Deprecation.warn('FlacInfo#print_tags', 'FlacInfo#print_vorbis_comment')
+    print_vorbis_comment
+  end
+
+  def picture # :nodoc:
+    Deprecation.warn('FlacInfo#picture', 'FlacInfo#pictures')
+    pictures.each_with_index.to_h { |p, i| [i + 1, p.to_h] }.merge('n' => pictures.size)
+  end
+
+  # Dumps the contents of flac_file['raw_data']
+  #
+  # :call-seq:
+  #   FlacInfo.raw_data_dump()          -> nil
+  #   FlacInfo.raw_data_dump(outfile)   -> nil
+  #
+  # If passed with 'outfile', the data will be written to a file with that name
+  # otherwise it is written to the console (even if binary!). Raises FlacInfoError
+  # if there is no Flac File data present.
+  # TODO: deprecate this method, create method for dumping any sort of APPLICATION block data.
+  def raw_data_dump(outfile = nil) # :nodoc:
+    Deprecation.warn('FlacInfo#raw_data_dump', 'FlacInfo#write_application')
+    raise Error, 'Flac File data not present' if flac_file == {}
+
+    if outfile.nil?
+      puts @flac_file['raw_data']
+    else
+      f = if @flac_file['mime_type'] =~ /text/
+            File.new(outfile, 'w')
+          else
+            File.new(outfile, 'wb')
+          end
+      f.write(@flac_file['raw_data'])
+      f.close
+    end
+  end
+  ##### End deprecated methods
 
   #--
   #  This cleans up the output when using FlacInfo in irb
@@ -460,10 +488,31 @@ class FlacInfo
 
   private
 
-  #  This is where the 'real' parsing starts
+  #  This is the driver for the flac file parser.
   def parse_flac_meta_blocks
     @flac = Stream.new(@filename)
+
+    # Validate that STREAMINFO block is 34 bytes
+    raise ReadError "Invalid STREAMINFO block size: #{block_size}" if @flac.streaminfo.block_size != 34
+    # Validate STREAMINFO block is in first position
+    raise ReadError 'Invalid STREAMINFO block is not in first position' if @flac.streaminfo.offset != 8
+
+    # Validate number of blocks by type
+    #
+    # The Flac spec explicitly states that there may be only one of STREAMINFO, SEEKTABLE or VORBIS_COMMENT. It further
+    # states that there may be multiple PADDING, PICTURE, or APPLICATION blocks. The spec seems to not have an opinion
+    # on the number of CUESHEET blocks, so we permissively allow multiples.
+    n_streaminfo = 0
+    n_comments   = 0
+    n_seektable  = 0
+    @flac.blocks.each do |block|
+      n_streaminfo += 1 if block.is_a?(Streaminfo)
+      n_comments   += 1 if block.is_a?(VorbisComment)
+      n_seektable  += 1 if block.is_a?(Seektable)
+    end
+
+    raise ReadError 'Multiple STREAMINFO blocks found' if n_streaminfo > 1
+    raise ReadError 'Multiple VORBIS_COMMENT blocks found' if n_comments > 1
+    raise ReadError 'Multiple SEEKTABLE blocks found' if n_seektable > 1
   end
-
 end
-
