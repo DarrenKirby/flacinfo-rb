@@ -19,7 +19,7 @@ class FlacInfo
     end
 
     def self.from_scratch(size)
-      new(nil, FakeHeader.new(type: 1, block_size: size, offset: nil, is_last: 1))
+      new(nil, FakeHeader.new(type: 1, block_size: size, offset: nil))
     end
 
     def resize(size)

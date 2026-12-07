@@ -29,7 +29,7 @@ class FlacInfo
     end
 
     def self.from_scratch
-      header = FakeHeader.new(type: 4, block_size: 0, offset: nil, is_last: 1)
+      header = FakeHeader.new(type: 4, block_size: 0, offset: nil)
       new(nil, header, new_block: true)
     end
 
@@ -51,26 +51,15 @@ class FlacInfo
       self
     end
 
-    def serialize(filename)
-      packed_tags = if @source_offset.nil?
-                      build_vorbis_comment_block
-                    else
-                      original_payload(filename)
-                    end
-      build_block_header(@type, packed_tags.bytesize, @is_last) + packed_tags
+    def serialize(filename, last)
+      packed_tags = dirty? ? build_vorbis_comment_block : original_payload(filename)
+      build_block_header(@type, packed_tags.bytesize, last) + packed_tags
     end
 
     private
 
     def comments_payload_size
       4 + @vendor_tag.bytesize + 4 + @comment.sum { |c| 4 + c.bytesize }
-    end
-
-    def read_exact(io, count, what)
-      data = io.read(count)
-      raise ReadError, "unexpected end of data reading #{what}" if data.nil? || data.bytesize != count
-
-      data
     end
 
     def parse_vorbis_comments(io)

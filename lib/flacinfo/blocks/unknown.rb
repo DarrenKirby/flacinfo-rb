@@ -21,8 +21,8 @@ class FlacInfo
       @io.seek(@block_size, IO::SEEK_CUR)
     end
 
-    def serialize(filename)
-      data = build_block_header(@type, @block_size, @is_last)
+    def serialize(filename, last)
+      data = build_block_header(@type, @block_size, last)
       data + original_payload(filename)
     end
 

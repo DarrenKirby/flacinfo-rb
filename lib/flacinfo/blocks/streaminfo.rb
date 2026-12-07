@@ -23,10 +23,10 @@ class FlacInfo
     # Return a byte-representation of the stream marker, STREAMINFO header, and STREAMINFO block. The only thing that
     # could have possibly changed is whether it's the last block or not. Size and content is persistent no matter what
     # else in the Stream object may have changed, so we just read it from the original file.
-    def serialize(filename)
+    def serialize(filename, last)
       payload = ''.b
       payload << 'fLaC'
-      payload << build_block_header(@type, @block_size, @is_last)
+      payload << build_block_header(@type, @block_size, last)
       payload << original_payload(filename)
     end
 

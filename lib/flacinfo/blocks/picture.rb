@@ -31,7 +31,7 @@ class FlacInfo
     def self.from_scratch(attributes: {})
       # Type 6 is PICTURE
       # need a calculate_size method here
-      header = FakeHeader.new(type: 6, block_size: 0, offset: nil, is_last: true)
+      header = FakeHeader.new(type: 6, block_size: 0, offset: nil)
 
       instance = new(nil, header)
 
@@ -49,8 +49,30 @@ class FlacInfo
       instance
     end
 
-    def serialize(filename)
-      data = build_block_header(@type, @block_size, @is_last)
+    # Picture: replaces Picture.write_to_file
+    def extension
+      mime = mime_type.to_s
+      raise Error, 'picture data is a URL (MIME type "-->"), not image bytes' if mime == '-->'
+
+      subtype = mime.split('/', 2)[1].to_s
+      subtype = 'svg' if subtype == 'svg+xml'
+      subtype.match?(/\A[A-Za-z0-9][A-Za-z0-9.+_-]*\z/) ? subtype : 'bin' # nothing path-like survives
+    end
+
+    def data
+      raise Error, 'picture is not attached to a file' if @owner.nil?
+
+      # The image bytes are the last field of a PICTURE block.
+      original_payload(@owner.path).byteslice(-@raw_data_length, @raw_data_length)
+    end
+
+    def save(path)
+      File.binwrite(path, data)
+      path
+    end
+
+    def serialize(filename, last)
+      data = build_block_header(@type, @block_size, last)
       if @source_offset.nil?
         # What we do?
       else
