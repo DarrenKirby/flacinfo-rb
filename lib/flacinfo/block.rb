@@ -10,13 +10,10 @@ class FlacInfo
 
     attr_reader :type, :block_size, :source_offset
     attr_writer :owner # :nodoc: set by Stream when a block is parsed or added
-    attr_accessor :is_last
 
     def initialize(header)
       @type          = header.type
       @block_size    = header.block_size
-      @source_offset = header.offset
-      @is_last       = header.is_last
       @source_offset = header.offset # nil for a block created in memory
       @dirty         = false
     end
@@ -34,7 +31,6 @@ class FlacInfo
       File.binread(filename, @block_size, @source_offset)
     end
 
-    # TODO: check...I think this is dead code that is not called from anywhere
     def block_name
       self.class::BLOCK_NAME
     end
@@ -64,15 +60,28 @@ class FlacInfo
       public_send(key.to_sym)
     end
 
-    def inspect
-      attrs = fields.map do |field|
-        "#{field}=#{self[field].inspect}"
-      end.join(', ')
+    INSPECT_LIMIT = 3
 
+    def inspect
+      attrs = fields.map { |f| "#{f}=#{inspect_value(self[f])}" }.join(', ')
       "#<#{self.class} #{attrs}>"
     end
 
     private
+
+    def inspect_value(value)
+      return value.inspect unless value.is_a?(Array) && value.size > INSPECT_LIMIT
+
+      shown = value.first(INSPECT_LIMIT).map(&:inspect).join(', ')
+      "[#{shown}, ... #{value.size - INSPECT_LIMIT} more]"
+    end
+
+    def read_exact(io, count, what)
+      data = io.read(count)
+      raise FlacInfo::ReadError, "unexpected end of data reading #{what}" if data.nil? || data.bytesize != count
+
+      data
+    end
 
     def build_block_header(type, size, last)
       # Combine last (1 bit), type (7 bits), and size (24 bits) into a 32-bit integer
