@@ -49,7 +49,7 @@ class FlacInfo
 
     def self.from_scratch(app_id, payload)
       # Type 2 is APPLICATION
-      header = FakeHeader.new(type: 2, block_size: 4 + payload.bytesize, offset: nil, is_last: true)
+      header = FakeHeader.new(type: 2, block_size: 4 + payload.bytesize, offset: nil)
 
       instance = new(nil, header)
       instance.instance_variable_set(:@id, app_id)
@@ -90,6 +90,16 @@ class FlacInfo
     end
 
     # TODO: define serialize method
+    def serialize(filename, last)
+      if @source_offset.nil?
+        # Newly created application block
+      else
+        # Unchanged, read from original file
+        data = build_block_header(@type, @block_size, last)
+        data + original_payload(filename)
+      end
+    end
+
   end
 end
 
