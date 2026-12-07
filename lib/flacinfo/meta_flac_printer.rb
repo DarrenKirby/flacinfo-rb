@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # This class formats the metadata blocks for use with 'meta_flac', as well as the individual 'print_<block type>'
 # methods.
 class MetaFlacPrinter
@@ -10,21 +12,15 @@ class MetaFlacPrinter
   end
 
   def print
-    blocks =
-      if @which == :all
-        @flac.blocks
-      else
-        result = @flac.public_send(@which)
-        result.is_a?(Array) ? result : [result]
-      end
-
-    blocks.each do |block|
-      n = @flac.blocks.index(block)
+    all = @flac.blocks
+    selected_blocks(all).each do |block|
       @block = block
+      number = all.index { |b| b.equal?(block) }
+      last = number == all.size - 1
 
-      @io.puts "METADATA block ##{n}"
+      @io.puts "METADATA block ##{number}"
       @io.puts "  type: #{@block.type} (#{@block.block_name})"
-      @io.puts "  is last: #{@block.is_last.zero? ? 'false' : 'true'}"
+      @io.puts "  is last: #{last}"
 
       case block.type
       when 0
@@ -88,13 +84,13 @@ class MetaFlacPrinter
   def meta_seek
     @io.puts "  length: #{@block.block_size}"
     @io.puts "  seek points: #{@block.seek_points}"
-    n = 0
-    points = @block.points
-    @block.seek_points.times do
-      @io.print "    point #{n}: sample number: #{points[n][0]}, "
-      @io.print "stream offset: #{points[n][1]}, "
-      @io.print "frame samples: #{points[n][2]}\n"
-      n += 1
+    @block.points.each_with_index do |p, i|
+      if p.placeholder?
+        @io.puts "    point #{i}: PLACEHOLDER"
+      else
+        @io.puts "    point #{i}: sample number: #{p.sample_number}, stream offset: #{p.offset}, " \
+                 "frame samples: #{p.frame_samples}"
+      end
     end
   end
 
@@ -114,7 +110,7 @@ class MetaFlacPrinter
     @io.puts "  media catalog number: #{@block.media_catalog_number}"
     @io.puts "  lead in: #{@block.lead_in}"
     @io.puts "  is CD: #{@block.is_cd}"
-    @io.puts "  number of tracks: #{@block.cuesheet_tracks.size}"
+    @io.puts "  number of tracks: #{@block.n_tracks}"
     @block.cuesheet_tracks.each_with_index do |ct, i|
       @io.puts "    track[#{i}]"
       @io.puts "      offset: #{ct.offset}"
@@ -122,11 +118,11 @@ class MetaFlacPrinter
       @io.puts "      ISRC: #{ct.isrc}"
       @io.puts "      type: #{ct.type}"
       @io.puts "      pre-emphasis: #{ct.preemphasis}"
-      @io.puts "      number of index.points: #{ct.indices.size}"
+      @io.puts "      number of index points: #{ct.indices.size}"
       ct.indices.each_with_index do |idx, j|
         @io.puts "        index[#{j}]"
-        @io.puts "          offset: #{idx[0]}"
-        @io.puts "          number: #{idx[1]}"
+        @io.puts "          offset: #{idx.offset}"
+        @io.puts "          number: #{idx.index}"
       end
     end
   end
@@ -141,5 +137,19 @@ class MetaFlacPrinter
     @io.puts "  colour depth: #{@block.colour_depth}"
     @io.puts "  number of colours: #{@block.n_colours}"
     @io.puts "  image size: #{@block.raw_data_length} bytes"
+  end
+
+  private
+
+  def selected_blocks(all)
+    return all if @which == :all
+
+    result = @flac.public_send(@which)
+    # Not Array(result): Block includes Enumerable, so Array(block) turns it into [field, value] pairs.
+    blocks = result.is_a?(Array) ? result : [result]
+    blocks = blocks.compact
+    raise FlacInfo::Error, "There is no #{@which} block to print" if blocks.empty?
+
+    blocks
   end
 end
