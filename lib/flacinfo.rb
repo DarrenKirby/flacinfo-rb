@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-# FlacInfo is free software. No warranty is provided and the author cannot accept responsibility for lost or damaged
-# files.
+# FlacInfo is free software. No warranty is provided and the author cannot accept responsibility for
+# lost or damaged files.
 #
 # * Licence:: GPL2
 # * Author:: Darren Kirby (mailto:darren@dragonbyte.ca)
@@ -32,11 +32,12 @@ FLAC_INFO_VERSION = '2.0.0'
 # Class FlacInfo represents the public interface.
 class FlacInfo
   # :section: Accessor methods
-  # These methods return objects which hold the internal state of the various metadata blocks which are currently
-  # present. On instantiation, they will model the blocks present in the loaded and parsed flac file. However, if any
-  # mutating methods are called, they will automatically return the updated, internal values. The attributes that are
-  # present depend on the block type, but `offset` and `block_size` are present for all block types. These accessor
-  # methods are read-only. Changes may be made using special mutating methods or via the `tags` interface in the case of
+  # These methods return objects which hold the internal state of the various metadata blocks which
+  # are currently present. On instantiation, they will model the blocks present in the loaded and
+  # parsed flac file. However, if any mutating methods are called, they will automatically return
+  # the updated, internal values. The attributes that are present depend on the block type, but
+  # `offset` and `block_size` are present for all block types. These accessor methods are read-only.
+  # Changes may be made using special mutating methods or via the `tags` interface in the case of
   # VORBIS_COMMENT block type. These methods are all documented below.
   #
   # These attributes may be accessed using either 'dot' syntax:
@@ -49,13 +50,14 @@ class FlacInfo
   #
   # The block objects all implement `to_h`, `each`, `each_pair`, and include the Enumerable module.
   #
-  # All `offset` and `block_size` values do not include the block header regardless of the block type. All block headers
-  # are 4 bytes no matter the type, so if you need the offset including the header, subtract 4. If you need the size
-  # including the header, add 4.
+  # All `offset` and `block_size` values do not include the block header regardless of the block
+  # type. All block headers are 4 bytes no matter the type, so if you need the offset including the
+  # header, subtract 4. If you need the size including the header, add 4.
 
   # Access to values extracted from the STREAMINFO block. The fields are:
   #
-  # * `offset` - The STREAMINFO block's offset from the beginning of the file (not including the block header).
+  # * `offset` - The STREAMINFO block's offset from the beginning of the file (not including the
+  #              block header).
   # * `block_size` - The size of the STREAMINFO block (not including the block header).
   # * `minimum_block` - The minimum block size (in samples) used in the stream.
   # * `maximum_block` - The maximum block size (in samples) used in the stream.
@@ -72,15 +74,16 @@ class FlacInfo
 
   # Access to values extracted from the SEEKTABLE block. Fields are:
   #
-  # * `offset` - The SEEKTABLE block's offset from the beginning of the file (not including the block header).
+  # * `offset` - The SEEKTABLE block's offset from the beginning of the file (not including the
+  #              block header).
   # * `block_size` - The size of the SEEKTABLE block (not including the block header).
   # * `seek_points` - The number of seek points in the block.
-  # * `points` - An array whose indices start at 0 and end at ('seek_points' - 1). Each `seektable.points[n]` array
-  #              member contains a struct containing (integer) values:
-  #     * `sample_number` - Sample number of first sample in the target frame, or 0xFFFFFFFFFFFFFFFF for a placeholder
-  #                         point.
-  #     * `offset` - Offset (in bytes) from the first byte of the first frame header to the first byte of the target
-  #                  frame's header.
+  # * `points` - An array whose indices start at 0 and end at ('seek_points' - 1). Each
+  #              `seektable.points[n]` array member contains a struct containing (integer) values:
+  #     * `sample_number` - Sample number of first sample in the target frame, or 0xFFFFFFFFFFFFFFFF
+  #                         for a placeholder point.
+  #     * `offset` - Offset (in bytes) from the first byte of the first frame header to the first
+  #                  byte of the target frame's header.
   #     * `frame_samples` - Number of samples in the target frame.
   # Returns nil if SEEKTABLE block is not present.
   def seektable
@@ -89,7 +92,8 @@ class FlacInfo
 
   # Values extracted from the VORBIS_COMMENT block. Fields are:
   #
-  # * `offset` - The VORBIS_COMMENT block's offset from the beginning of the file (not including the block header).
+  # * `offset` - The VORBIS_COMMENT block's offset from the beginning of the file (not including the
+  #              block header).
   # * `block_size` - The size of the VORBIS_COMMENT block (not including the block header).
   # * `vendor_tag` - Typically, this is the name/version of the encoding software.
   # * `comment` - An array of the comment strings, ie: `["ARTIST=Miles Davis", ...]`.
@@ -100,10 +104,17 @@ class FlacInfo
 
   # Values extracted from the APPLICATION block(s). Fields are:
   #
-  # * `offset` - The APPLICATION block's offset from the beginning of the file (not including the block header).
+  # * `offset` - The APPLICATION block's offset from the beginning of the file (not including the
+  #              block header).
   # * `block_size` - The size of the APPLICATION block (not including the block header).
   # * `id` - Registered application ID, as a hex string. See http://flac.sourceforge.net/id.html
-  # * `name` - Name of the registered application ID.
+  # * `name` - Name of the application ID. This will be an empty string for unregistered IDs.
+  # * `raw_data` - The raw data associated with the APPLICATION block.
+  # * `flac_file` - This is a dictionary with the keys `description` and `mime_type` if the id ==
+  #                 `41544348`, which is registered as Flac File, used to embed arbitrary files.
+  #                 This is the only ID that FlacInfo parses, and it's header data will not be
+  #                 included in `raw_data`, as it is not part of the embedded file. For all other
+  #                 registered and unregistered ID values, this hash will be empty.
   #
   # `application` returns the first APPLICATION block found directly, or nil if there are none.
   def application
@@ -117,7 +128,8 @@ class FlacInfo
 
   # Values extracted from the PADDING block. Fields are:
   #
-  # `offset`- The PADDING block's offset from the beginning of the file (not including the block header).
+  # `offset`- The PADDING block's offset from the beginning of the file (not including the block
+  #           header).
   # `block_size` - The size of the PADDING block (not including the block header).
   #
   # `padding` returns the first PADDING block directly, or nil if there are none.
@@ -130,13 +142,15 @@ class FlacInfo
     @flac.paddings
   end
 
-  # Values extracted from the CUESHEET block. Fields are:
+  # Values extracted from one or more CUESHEET blocks. Fields are:
   #
-  # * `offset` - The CUESHEET block's offset from the beginning of the file (not including the block header).
+  # * `offset` - The CUESHEET block's offset from the beginning of the file (not including the block
+  #              header).
   # * `block_size` - The size of the CUESHEET block (not including the block header).
-  # * `media_catalog_number` - Media catalogue number, in ASCII printable characters 0x20-0x7e. May be nil.
-  # * `lead_in` - The number of lead-in samples. This field has meaning only for CD-DA cuesheets. For other uses it should
-  #             be 0.
+  # * `media_catalog_number` - Media catalogue number, in ASCII printable characters 0x20-0x7e. May
+  #                            be nil.
+  # * `lead_in` - The number of lead-in samples. This field has meaning only for CD-DA cuesheets.
+  #               For other uses it should be 0.
   # * `is_cd` - 1 if the CUESHEET corresponds to a Compact Disc, else 0.
   # * `n_tracks` - The number of tracks.
   # * `cuesheet_tracks` - One or more tracks. Each track is stored as a struct with the fields:
@@ -145,7 +159,8 @@ class FlacInfo
   #     * `isrc` - Track ISRC. This is a 12-digit alphanumeric code. See https://isrc.ifpi.org/.
   #     * `type` - The track type: 0 for audio, 1 for non-audio.
   #     * `preemphasis` - The pre-emphasis flag: 0 for no pre-emphasis, 1 for pre-emphasis.
-  #     * `indices` - An array of structs that contain track index points. Each of these structs contains the fields:
+  #     * `indices` - An array of structs that contain track index points. Each of these structs
+  #                   contains the fields:
   #         * `offset` - Offset in samples, relative to the track offset, of the index point.
   #         * `index` - The index point number. Index numbers must be unique within a track.
   # Returns nil if CUESHEET block is not present.
@@ -153,16 +168,23 @@ class FlacInfo
     @flac.cuesheet
   end
 
+  def cuesheets
+    @flac.cuesheets
+  end
+
   # Values extracted from one or more PICTURE blocks. The attributes are:
   #
-  # * `offset` - The PICTURE block's offset from the beginning of the file (not including the block header).
+  # * `offset` - The PICTURE block's offset from the beginning of the file (not including the block
+  #              header).
   # * `block_size` - The size of the PICTURE block (not including the block header).
   # * `type_int` - The picture type according to the ID3v2 APIC frame.
   # * `type_string` - A text value representing the picture type.
   # * `description_string` - A text description of the picture.
-  # * `mime_type` - The MIME type string. May be ` -->` to signify that the data part is a URL of the picture.
+  # * `mime_type` - The MIME type string. May be ` -->` to signify that the data part is a URL of
+  #                 the picture.
   # * `colour_depth` - The colour depth of the picture in bits-per-pixel.
-  # * `n_colours` - For indexed-colour pictures (e.g. GIF), the number of colours used, or 0 for non-indexed pictures.
+  # * `n_colours` - For indexed-colour pictures (e.g. GIF), the number of colours used, or 0 for
+  #                 non-indexed pictures.
   # * `width` - The width of the picture in pixels.
   # * `height` - The height of the picture in pixels.
   # * `raw_data_offset` - The raw picture data's offset from the beginning of the file.
@@ -178,20 +200,10 @@ class FlacInfo
     @flac.pictures
   end
 
-  # Values extracted from an APPLICATION block if it is type 0x41544348 (FlacFile).
-  # Fields are:
-  #
-  # * `description` - A brief text description of the contents.
-  # * `mime_type` - The Mime type of the contents.
-  # * `raw_data` - The contents. May be binary.
-  def flac_file
-    @flac.flac_file
-  end
-
   # Query whether the file has structural changes.
   #
   # :call-seq:
-  #   print_streaminfo   -> bool
+  #   dirty?   -> bool
   def dirty?
     @flac.dirty?
   end
@@ -199,7 +211,7 @@ class FlacInfo
   # Return the PATH of the parsed flac file.
   #
   # :call-seq:
-  #   print_streaminfo   -> string
+  #   path   -> string
   def path
     @flac.path
   end
@@ -225,9 +237,9 @@ class FlacInfo
   end
 
   # :section: Printers
-  # These methods pretty print metadata blocks individually, or collectively via `meta_flac`. They mimic the output of
-  # `metaflac --list`, but do not reproduce it exactly. They are intended for quick inspection only, and the output of
-  # these methods should not be considered stable or fixed.
+  # These methods pretty print metadata blocks individually, or collectively via `meta_flac`. They
+  # mimic the output of `metaflac --list`, but do not reproduce it exactly. They are intended for
+  # quick inspection only, and the output of these methods should not be considered stable or fixed.
 
   # Pretty print VORBIS_COMMENT block
   #
@@ -258,7 +270,7 @@ class FlacInfo
   # :call-seq:
   #   print_seektable   -> nil
   #
-  # Raises FlacInfoError if SEEKTABLE block is not present.
+  # Raises FlacInfo::Error if SEEKTABLE block is not present.
   #
   def print_seektable
     raise Error, 'METADATA_BLOCK_SEEKTABLE not present' if seektable.nil?
@@ -285,7 +297,7 @@ class FlacInfo
   # :call-seq:
   #   print_picture   -> nil
   #
-  # Raises FlacInfoError if PICTURE block is not present.
+  # Raises FlacInfo::Error if PICTURE block is not present.
   def print_picture
     raise Error, 'METADATA_BLOCK_PICTURE not present' if pictures.empty?
 
@@ -299,8 +311,8 @@ class FlacInfo
   #   meta_flac         -> nil
   #   meta_flac(target) -> nil
   #
-  # With no arguments, pretty-print all METADATA blocks present to STDOUT. If an optional +target+ argument is passed,
-  # the output will be written to a file of that name.
+  # With no arguments, pretty-print all METADATA blocks present to STDOUT. If an optional `target`
+  # argument is passed, the output will be written to a file of that name.
   def meta_flac(target = $stdout)
     if target.is_a?(String)
       File.open(target, 'w') do |f|
@@ -312,9 +324,11 @@ class FlacInfo
   end
 
   # :section: Writers
-  # These two methods extract and write raw data from PICTURE and APPLICATION blocks to disk.
+  # These methods write files to disk. The first two extract and write raw data from PICTURE and
+  # APPLICATION blocks, and `write_file` writes any changes to the metadata blocks to disk, either
+  # in place, or in a new flac file.
 
-  # Writes an embedded image to a file
+  # Write an embedded image to a file
   #
   # :call-seq:
   #   write_picture()                         -> String
@@ -322,38 +336,68 @@ class FlacInfo
   #   write_picture(n: int)                   -> String
   #   write_picture(outfile: "str", n: int)   -> String
   #
-  # The arguments are keywords, in any order. The old hash-rocket spelling (<tt>:outfile => "str", :n => 1</tt>) is the
-  # same thing. An unknown keyword raises ArgumentError. A Hash held in a variable must be splatted
-  # (<tt>write_picture(**opts)</tt>); passing it as a single positional argument raises ArgumentError.
+  # The arguments are keywords, in any order. The old hash-rocket spelling (<tt>:outfile => "str",
+  # :n => 1</tt>) is the same thing. An unknown keyword raises ArgumentError. A Hash held in a
+  # variable must be splatted (<tt>write_picture(**opts)</tt>); passing it as a single positional
+  # argument raises ArgumentError.
   #
-  # `n` is the index of the image to write, counting from 0 in the same order as #pictures. It defaults to 0.
+  # `index` is the index of the image to write, counting from 0 in the same order as #pictures. It
+  # defaults to 0.
   #
   # The file name is chosen as follows:
   # * `outfile`, if given
-  # * otherwise the value of the 'album' tag (any capitalization) followed by `n`, for example "Kind of Blue0"
-  # * otherwise "flac_image" followed by `n`, for example "flac_image0"
+  # * otherwise the value of the 'album' tag (any capitalization) followed by `index`, for example
+  #   "Kind of Blue0"
+  # * otherwise "flac_image" followed by `index`, for example "flac_image0"
   #
-  # A dot and the file extension are then appended. The extension always comes from the embedded image's MIME type
-  # (image/jpeg gives ".jpeg", image/svg`xml gives ".svg"), never from `outfile`, so <tt>outfile: "cover.png"</tt> for a
-  # JPEG writes "cover.png.jpeg". Characters in the album tag that are unsafe in a file name (path separators and
-  # control characters) are replaced with "_".
+  # A dot and the file extension are then appended. The extension always comes from the embedded
+  # image's MIME type (image/jpeg gives ".jpeg", image/svg+xml gives ".svg"), never from `outfile`,
+  # so <tt>outfile: "cover.png"</tt> for a JPEG writes "cover.png.jpeg". Characters in the album tag
+  # that are unsafe in a file name (path separators and control characters) are replaced with "_".
   #
-  # Returns the name of the file written. Raises FlacInfo::Error if the file has no pictures, if `n` does not refer to
-  # one, or if the picture is a link to an image (MIME type "-->") rather than image data.
-  def write_picture(outfile: nil, n: 0)
-    @flac.write_picture(n, outfile)
+  # Returns the name of the file written. Raises FlacInfo::Error if the file has no pictures, if
+  # `index` does not refer to one, or if the picture is a link to an image (MIME type "-->") rather
+  # than image data.
+  def write_picture(outfile: nil, index: 0)
+    @flac.write_picture(index, outfile)
   end
 
-  # TODO
-  def write_application(dest, index = 0)
-    raise NotImplementedError
+  # Write APPLICATION block raw data to disk
+  #
+  # :call-seq:
+  #   write_application(filename)          -> self or WriteError
+  #   write_application(filename, index)   -> self or WriteError
+  #
+  # The `dest` argument must be provided as the output filename for the embedded data. An optional
+  # `index` argument may be passed in case of multiple APPLICATION blocks. Note that in most cases
+  # the raw data is written exactly as it is parsed from the block. However, APPLICATION block ID of
+  # 'Flac File' (0x41544348) is intended specifically for embedding arbitrary files, so FlacInfo
+  # parses its header, and does NOT write this header data to the file. If it did the resulting file
+  # would be invalid due to the extra data.
+  def write_application(dest, index: 0)
+    @flac.write_application(dest, index)
+  end
+
+  # Write changes to disk
+  #
+  # :call-seq:
+  #   write_file             -> self or WriteError
+  #   write_file(filename)   -> self or WriteError
+  #
+  # Returns self if the write was successful, otherwise raises FlacInfo:WriteError. If the optional
+  # `filename` is passed to the method, then the flac will be written to that file. Otherwise, the
+  # original input file name will be used, and the new metadata will be written in place if padding
+  # size allows for it.
+  def write_file(filename = nil)
+    @flac.write_file_to_disk(filename)
   end
 
   # :section: Mutating methods
-  # These methods edit, add, or delete metadata blocks such that the file must be saved or re-written via `write_file`
-  # to be persistent. That said, the result of these calls is propagated immediately via the internal state, such that
-  # further calls to inspection methods do indicate the changes. Use `dirty?` to determine if the internal state differs
-  # from the originally loaded file.
+  # These methods edit, add, or delete metadata blocks such that the file must be saved or
+  # re-written via `write_file` to be persistent. That said, the result of these calls is propagated
+  # immediately via the internal state, such that further calls to inspection methods do indicate
+  # the changes. Use `dirty?` to determine if the internal state differs from the originally loaded
+  # file.
 
   # Add a PADDING block
   #
@@ -361,9 +405,10 @@ class FlacInfo
   #   add_padding()                    -> Padding
   #   add_padding(size: int)           -> Padding
   #
-  # With no arguments, a PADDING block of size 4096 bytes is appended to the end of the metadata blocks. The method also
-  # takes an optional `size` argument to specify the size of the PADDING block to construct. Note that the `size`
-  # argument must be between 0 and 16777215 or a FlacInfo::Error exception will be raised.
+  # With no arguments, a PADDING block of size 4096 bytes is appended to the end of the metadata
+  # blocks. The method also takes an optional `size` argument to specify the size of the PADDING
+  # block to construct. Note that the `size` argument must be between 0 and 16777215 or a
+  # FlacInfo::Error exception will be raised. Returns the new Padding object.
   def add_padding(size = 4096)
     @flac.add_padding(size)
   end
@@ -374,14 +419,38 @@ class FlacInfo
   #   delete_padding()                    -> Padding
   #   delete_padding(index: int)          -> Padding
   #
-  # With no arguments, the first PADDING block is deleted from the block array. An optional `index` argument may be
-  # passed to indicate which PADDING block to delete in case of multiples.
-  def delete_padding(index = 0)
+  # With no arguments, the first PADDING block is deleted from the block array. An optional `index`
+  # argument may be passed to indicate which PADDING block to delete in case of multiples. Returns
+  # the deleted Padding object.
+  def delete_padding(index: 0)
     @flac.delete_padding(index)
   end
 
-  def resize_padding(index = 0, size = 4096)
+  # Resize a PADDING block
+  #
+  # :call-seq:
+  #   resize_padding()                         -> Padding
+  #   resize_padding(index: int, size: int)    -> Padding
+  #
+  # With no arguments, the first PADDING block is resized to 4096 bytes. An optional `index`
+  # argument may be passed to indicate which PADDING block to resize in case of multiples. An
+  # optional `size` argument may be passed to specify the size of the resized PADDING block. Note
+  # that the `size` argument must be between 0 and 16777215 or a FlacInfo::Error exception will be
+  # raised. Returns the new Padding object.
+  def resize_padding(size = 4096, index: 0)
     @flac.resize_padding(index, size)
+  end
+
+  # Merge multiple PADDING blocks
+  #
+  # :call-seq:
+  #   merge_padding()           -> Padding
+  #
+  # Merges all existing padding blocks into a single block with a size equal the sum of sizes of the
+  # merged Padding blocks. Returns the merged Padding object, or raises FlacInfo::Error if there are
+  # less than 2 Padding blocks in the file.
+  def merge_padding
+    @flac.merge_padding
   end
 
   # TODO
@@ -395,10 +464,10 @@ class FlacInfo
   #   delete_picture()                    -> Picture
   #   delete_picture(index: int)          -> Picture
   #
-  # With no arguments, the first PICTURE block is deleted from the block array. An optional `index` argument may be
-  # passed to indicate which PICTURE block to delete in case of multiples. Raises FlacInfo::Error if a PICTURE block is
-  # not present, or if the `index` argument is out of bounds.
-  def delete_picture(index = 0)
+  # With no arguments, the first PICTURE block is deleted from the block array. An optional `index`
+  # argument may be passed to indicate which PICTURE block to delete in case of multiples. Raises
+  # FlacInfo::Error if a PICTURE block is not present, or if the `index` argument is out of bounds.
+  def delete_picture(index: 0)
     @flac.delete_picture(index)
   end
 
@@ -407,15 +476,17 @@ class FlacInfo
   # :call-seq:
   #   add_application_block(app_id, payload)   -> bool
   #
-  # `app_id` is the 32-bit registered application ID, as per https://xiph.org/flac/id.html. That said, FlacInfo will
-  # allow any arbitrary 32-bit value for this field, registered or not. `payload` is a binary string of the raw data to
-  # embed in the block. Note that registered application IDs may specify their own headers in a specific format, and
-  # these specifications are not known to FlacInfo. Anything passed via `payload` will be added to the block as-is, so
-  # only use this method if you know what you are doing. If you just want to embed an arbitrary file to the flac file,
-  # use `add_flacfile`, which will build the proper header for you.
+  # `app_id` is the 32-bit registered application ID, as per https://xiph.org/flac/id.html. That
+  # said, FlacInfo will allow any arbitrary 32-bit value for this field, registered or not.
+  # `payload` is a binary string of the raw data to embed in the block. Note that registered
+  # application IDs may specify their own headers and data in a specific format, and these
+  # specifications are not known to FlacInfo. Anything passed via `payload` will be added to the
+  # block as-is, so only use this method if you know what you are doing. If you just want to embed
+  # an arbitrary file to the flac file, use `add_flacfile`, which will build the proper header for
+  # you. Furthermore, if you want to add a picture to be displayed by software/hardware that
+  # supports embedded image display, you almost certainly want to use `add_picture`.
   def add_application(app_id = 0, payload = ''.b)
     @flac.create_application_block(app_id, payload)
-    true
   end
 
   # Add a FlacFile APPLICATION block to the file.
@@ -423,57 +494,67 @@ class FlacInfo
   # :call-seq:
   #   FlacInfo.add_flacfile(file, description, mime_type)   -> bool
   #
-  # 'FlacFile' is a specific, registered APPLICATION block that allows for embedding of arbitrary files within the Flac.
-  # It has an ID of 0x41544348 with ASCII rendition 'ATCH'. FlacFile has a very simple header:
+  # 'FlacFile' is a specific, registered APPLICATION block that allows for embedding of arbitrary
+  # files within the Flac. It has an ID of 0x41544348 with ASCII rendition 'ATCH'. FlacFile has a
+  # very simple header:
   # * [1 byte]   Description length
-  # * [variable] Description (UTF-8)
+  # * [variable] Description (UTF-8, max 255 bytes)
   # * [1 byte]   MIME type length
-  # * [variable] MIME type (UTF-8)
+  # * [variable] MIME type (UTF-8, max 255 bytes)
   # * [variable] File contents
   #
-  # This method only requires 3 arguments: `file` is the path of the file to embed. `description` is a plain-text
-  # description of the file contents, and `mime_type` is the mime type of the embedded file. The header will be
-  # generated automatically, and prepended to the file payload.
+  # This method requires 3 arguments: `file` is the path of the file to embed. `description` is a
+  # plain-text description of the file contents, and `mime_type` is the mime type of the embedded
+  # file. The header will be generated automatically, and prepended to the file payload.
   #
-  # The `mime_type` argument is not verified for correctness, and is typically used by some applications as a 'hint' as
-  # to the file contents. If you're not sure what to use here, some common mime types are:
+  # The `mime_type` argument is not verified for correctness, but is typically used by some
+  # applications as a 'hint' as to the file contents. If you're not sure what to use here, some
+  # common mime types are:
   #
   # * `text/html` - HTML page.
   # * `text/plain` - Plain text.
+  # * `text/plain;charset=UTF-8` - UTF8 encoded text.
+  # * `text/markdown` - Markdown formatted plain text
   # * `application/json` - JSON data.
   # * `image/jpeg` - JPEG image.
   # * `application/pdf` - PDF document.
   # * `application/zip` - ZIP archive.
   # * `application/octet-stream` - unknown or generic binary data.
-  def add_flacfile(file)
-    payload = File.binread(file)
+  def add_flacfile(file, description, mime_type)
+    raise Error, 'Description byte size must be < 256' if description.bytesize > 255
+
+    raise Error, 'Mime type byte size must be < 256' if mime_type.bytesize > 255
+
+    payload = ''.b
+    payload << [description.bytesize].pack('C')
+    payload << description.b
+    payload << [mime_type.bytesize].pack('C')
+    payload << mime_type.b
+    payload << File.binread(file)
+
+    # Route it through the generic application block constructor.
     @flac.create_application_block(0x41544348, payload)
-    true
   end
 
-  def delete_application
-    raise NotImplementedError
-  end
-
-  # Write changes to disk
+  # Delete an APPLICATION block
   #
   # :call-seq:
-  #   write_file             -> bool or WriteError
-  #   write_file(filename)   -> bool or WriteError
+  #   delete_application()                    -> Application
+  #   delete_application(index: int)          -> Application
   #
-  # Returns true if the write was successful, otherwise raises FlacInfo:WriteError. If the optional `filename` is passed
-  # to the method, then the flac will be written to that file. Otherwise, the original input file will be overwritten
-  # in-place, by first writing to a tmpfile to ensure the operation succeeds, then moving the tmpfile to the original
-  # file's path.
-  def write_file(filename = nil)
-    @flac.write_file_to_disk(filename)
-    true
+  # With no arguments, the first APPLICATION block is deleted from the block array. An optional
+  # `index` argument may be passed to indicate which APPLICATION block to delete in case of
+  # multiples. Raises FlacInfo::Error if an APPLICATION block is not present, or if the `index`
+  # argument is out of bounds.
+  def delete_application(index: 0)
+    @flac.delete_application(index)
   end
 
   # :section: Deprecated methods
-  # The following methods are deprecated and will be removed in any 3.0.0 release of FlacInfo-rb. Using these methods
-  # will result in a deprecation warning being printed, which will point to the preferred method to use instead. To
-  # discourage their use, these methods do not have RDoc documentation as the rest of the API methods do.
+  # The following methods are deprecated and will be removed in any 3.0.0 release of FlacInfo-rb.
+  # Using these methods will result in a deprecation warning being printed, which will point to the
+  # preferred method to use instead. To discourage their use, these methods do not have RDoc
+  # documentation as the rest of the API methods do.
   def hastag?(name) # :nodoc:
     Deprecation.warn('FlacInfo#hastag?', 'FlacInfo#tags.key?')
     tags.key?(name)
@@ -481,10 +562,12 @@ class FlacInfo
 
   def comment_add(str) # :nodoc:
     Deprecation.warn('FlacInfo#comment_add', 'FlacInfo#tags.add')
-    name, sep, value = str.to_s.partition('=')          # splits on the FIRST '='
+    # splits on the FIRST '='
+    name, sep, value = str.to_s.partition('=')
     raise FlacInfoError, 'comment must be NAME=VALUE' if sep.empty?
 
-    tags.add(name, value)                               # "K=" gives value ""
+    # "K=" gives value ""
+    tags.add(name, value)
     true
   end
 
@@ -503,34 +586,7 @@ class FlacInfo
 
   def update! # :nodoc:
     Deprecation.warn('FlacInfo#update!', 'FlacInfo#write_file')
-    @flac.write_file(path)
-  end
-
-  # Dumps the contents of flac_file['raw_data']
-  #
-  # :call-seq:
-  #   FlacInfo.raw_data_dump()          -> nil
-  #   FlacInfo.raw_data_dump(outfile)   -> nil
-  #
-  # If passed with `outfile`, the data will be written to a file with that name
-  # otherwise it is written to the console (even if binary!). Raises FlacInfoError
-  # if there is no Flac File data present.
-  # TODO: deprecate this method, create method for dumping any sort of APPLICATION block data.
-  def raw_data_dump(outfile = nil) # :nodoc:
-    Deprecation.warn('FlacInfo#raw_data_dump', 'FlacInfo#write_application')
-    raise Error, 'Flac File data not present' if flac_file == {}
-
-    if outfile.nil?
-      puts @flac_file['raw_data']
-    else
-      f = if @flac_file['mime_type'] =~ /text/
-            File.new(outfile, 'w')
-          else
-            File.new(outfile, 'wb')
-          end
-      f.write(@flac_file['raw_data'])
-      f.close
-    end
+    @flac.write_file_to_disk(path)
   end
 
   #--
@@ -549,16 +605,23 @@ class FlacInfo
   def parse_flac_meta_blocks
     @flac = Stream.new(@filename)
 
+    # Validate block STREAMINFO is present
+    raise ReadError, 'No STREAMINFO block found! Invalid flac file!' if @flac.streaminfo.nil?
     # Validate that STREAMINFO block is 34 bytes
-    raise ReadError, "Invalid STREAMINFO block size: #{block_size}" if @flac.streaminfo.block_size != 34
+    if @flac.streaminfo.block_size != 34
+      raise ReadError, "Invalid STREAMINFO block size: #{@flac.streaminfo.block_size}"
+    end
     # Validate STREAMINFO block is in first position
-    raise ReadError, 'Invalid STREAMINFO block is not in first position' if @flac.streaminfo.offset != 8
+    if @flac.streaminfo.offset != 8
+      raise ReadError, 'Invalid STREAMINFO block is not in first position'
+    end
 
     # Validate number of blocks by type
     #
-    # The Flac spec explicitly states that there may be only one of STREAMINFO, SEEKTABLE or VORBIS_COMMENT. It further
-    # states that there may be multiple PADDING, PICTURE, or APPLICATION blocks. The spec seems to not have an opinion
-    # on the number of CUESHEET blocks, so we permissively allow multiples.
+    # The Flac spec explicitly states that there may be only one of STREAMINFO, SEEKTABLE or
+    # VORBIS_COMMENT. It further states that there may be multiple PADDING, PICTURE, or APPLICATION
+    # blocks. The spec seems to not have an opinion on the number of CUESHEET blocks, so we
+    # permissively allow multiples.
     n_streaminfo = 0
     n_comments   = 0
     n_seektable  = 0
