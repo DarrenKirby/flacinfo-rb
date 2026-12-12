@@ -17,10 +17,10 @@ class FlacInfo
     def initialize(io, header, new_block: false)
       super(header)
       @comment = []
-      @new = new_block
+      #@new = new_block
 
       if new_block
-        @vendor_tag = "FlacInfo version #{FLAC_INFO_VERSION}"
+        @vendor_tag = "FlacInfo-rb version #{FLAC_INFO_VERSION}"
         @dirty = true
         @block_size = comments_payload_size
       else

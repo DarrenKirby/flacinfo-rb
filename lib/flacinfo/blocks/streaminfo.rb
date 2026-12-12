@@ -25,7 +25,6 @@ class FlacInfo
     # else in the Stream object may have changed, so we just read it from the original file.
     def serialize(filename, last)
       payload = ''.b
-      payload << 'fLaC'
       payload << build_block_header(@type, @block_size, last)
       payload << original_payload(filename)
     end

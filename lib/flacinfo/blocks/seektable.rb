@@ -3,15 +3,16 @@
 require_relative '../block'
 
 class FlacInfo
-  # This is an optional block for storing seek points. It is possible to seek to any given sample in a FLAC stream
-  # without a seek table, but the delay can be unpredictable since the bitrate may vary widely within a stream. By
-  # adding seek points to a stream, this delay can be significantly reduced. Each seek point takes 18 bytes, so 1%
-  # resolution within a stream adds less than 2k. There can be only one SEEKTABLE in a stream, but the table can have
-  # any number of seek points. There is also a special 'placeholder' seek point which will be ignored by decoders but
-  # which can be used to reserve space for future seek point insertion.
+  # This is an optional block for storing seek points. It is possible to seek to any given sample in
+  # a FLAC stream without a seek table, but the delay can be unpredictable since the bitrate may
+  # vary widely within a stream. By adding seek points to a stream, this delay can be significantly
+  # reduced. Each seek point takes 18 bytes, so 1% resolution within a stream adds less than 2k.
+  # There can be only one SEEKTABLE in a stream, but the table can have any number of seek points.
+  # There is also a special 'placeholder' seek point which will be ignored by decoders but which can
+  # be used to reserve space for future seek point insertion.
   class Seektable < Block
-    # A seek point whose sample number is all 1 bits is a placeholder: decoders ignore it, and it only reserves space
-    # for seek points to be added later.
+    # A seek point whose sample number is all 1 bits is a placeholder: decoders ignore it, and it
+    # only reserves space for seek points to be added later.
     PLACEHOLDER_SAMPLE = 0xFFFFFFFFFFFFFFFF
 
     SeekPoint = Struct.new(:sample_number, :offset, :frame_samples) do
@@ -50,7 +51,8 @@ class FlacInfo
     # because serialize copies the original payload.
     def parse_seektable(io)
       (@block_size / 18).times do
-        sample_number, offset, frame_samples = read_exact(io, 18, 'seek point').unpack('Q>Q>S>')
+        sample_number, offset, frame_samples =
+          read_exact(io, 18, 'seek point').unpack('Q>Q>S>')
         @points << SeekPoint.new(sample_number, offset, frame_samples)
       end
     rescue FlacInfo::ReadError
