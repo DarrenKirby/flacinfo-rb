@@ -10,9 +10,9 @@ require_relative 'blocks/unknown'
 require_relative 'blocks/vorbis_comment'
 
 class FlacInfo
-  # Mapping from block types to the classes that represent them. Defined down here, as otherwise we get an undefined
-  # constant error because these classes must be instantiated. This table is used for the dynamic dispatch in the
-  # read_header method in the Stream class.
+  # Mapping from block types to the classes that represent them. Defined down here, as otherwise we
+  # get an undefined constant error because these classes must be instantiated. This table is used
+  # for the dynamic dispatch in the read_header method in the Stream class.
   BLOCK_TYPES = {
     0 => Streaminfo,
     1 => Padding,

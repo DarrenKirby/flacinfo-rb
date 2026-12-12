@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-# This class formats the metadata blocks for use with 'meta_flac', as well as the individual 'print_<block type>'
-# methods.
+# This class formats the metadata blocks for use with 'meta_flac', as well as the individual
+# 'print_<block type>' methods.
 class MetaFlacPrinter
   attr_reader :flac, :io
 
@@ -70,10 +70,10 @@ class MetaFlacPrinter
       @io.puts "    mime type: #{@block.flac_file['mime_type']}"
       #  Don't want to dump binary data
       if @block.flac_file['mime_type'] =~ /text/
-        @io.puts '    raw data:'
-        @io.puts @block.flac_file['raw_data']
+        @io.puts '    raw data (preview):'
+        @io.puts @block.preview
       else
-        @io.puts "'Flac File' data may be binary. Use 'raw_data_dump' to see it"
+        @io.puts "'Flac File' data may be binary. Use 'write_application' to see it"
       end
     else
       @io.puts '    raw data'
@@ -128,6 +128,8 @@ class MetaFlacPrinter
   end
 
   def meta_pict
+    # The metaflac binary prints a full hexdump for the embedded image data, but I think that's a
+    # bit overkill for quick introspection, so we just print the image metadata.
     @io.puts "  length: #{@block.block_size}"
     @io.puts "  type: #{@block.type_int} => #{@block.type_string}"
     @io.puts "  mimetype: #{@block.mime_type}"
@@ -145,7 +147,8 @@ class MetaFlacPrinter
     return all if @which == :all
 
     result = @flac.public_send(@which)
-    # Not Array(result): Block includes Enumerable, so Array(block) turns it into [field, value] pairs.
+    # Not Array(result): Block includes Enumerable, so Array(block) turns it into [field, value]
+    # pairs.
     blocks = result.is_a?(Array) ? result : [result]
     blocks = blocks.compact
     raise FlacInfo::Error, "There is no #{@which} block to print" if blocks.empty?

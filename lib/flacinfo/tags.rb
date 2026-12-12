@@ -71,7 +71,9 @@ class FlacInfo
     end
 
     def fetch(name, *default)
-      raise ArgumentError, "wrong number of arguments (#{default.size + 1} for 1..2)" if default.size > 1
+      if default.size > 1
+        raise ArgumentError, "wrong number of arguments (#{default.size + 1} for 1..2)"
+      end
 
       return all(name).join(', ') if key?(name)
       return yield(name) if block_given?
@@ -174,7 +176,9 @@ class FlacInfo
 
     def check_name(name)
       name = name.to_s
-      raise Error, "invalid tag name: #{name.inspect}" unless name.ascii_only? && NAME_RE.match?(name)
+      unless name.ascii_only? && NAME_RE.match?(name)
+        raise Error, "invalid tag name: #{name.inspect}"
+      end
 
       name
     end

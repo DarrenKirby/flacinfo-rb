@@ -8,23 +8,26 @@ require_relative 'block_header'
 require_relative 'blocks'
 
 class FlacInfo
-  # The Stream class models the flac file as a whole. It contains an array of class objects that represent the
-  # METADATA_BLOCK_DATA blocks in order and a pointer to the actual FRAME audio data. A FLAC bitstream consists of the
-  # "fLaC" marker at the beginning of the stream, followed by a mandatory metadata block (called the STREAMINFO block),
-  # any number of other metadata blocks, then the audio frames.
+  # The Stream class models the flac file as a whole. It contains an array of class objects that
+  # represent the METADATA_BLOCK_DATA blocks in order and a pointer to the actual FRAME audio data.
+  # A FLAC bitstream consists of the "fLaC" marker at the beginning of the stream, followed by a
+  # mandatory metadata block (called the STREAMINFO block), any number of other metadata blocks,
+  # then the audio frames.
   class Stream
     attr_reader :blocks
 
     def initialize(path)
       @filename = path.to_s.dup.freeze
+      reload
+    end
+
+    def reload
       @blocks = []
       @frame_data_offset = nil
-      # Forced rewrite is necessary in case the user deletes a block of any type. They probably expect a deleted block
-      # to result in a smaller filesize. We set this flag to signal a full rewrite of the file rather than replacing
-      # deleted blocks with an equivalent sized padding block, as some software does.
       @forced_rewrite = false
       @io = File.open(@filename, 'rb')
       parse_file
+      self
     end
 
     # This block must be present at position 0.
@@ -37,10 +40,16 @@ class FlacInfo
       @blocks.find { |b| b.is_a?(Seektable) }
     end
 
+    # These blocks can occur 0 or more times.
     def cuesheet
-      @blocks.find { |b| b.is_a?(Cuesheet) }
+      cuesheets.first
     end
 
+    def cuesheets
+      @blocks.grep(Cuesheet)
+    end
+
+    # This block can occur 0 or 1 time.
     def vorbis_comment
       @blocks.find { |b| b.is_a?(VorbisComment) }
     end
@@ -78,6 +87,103 @@ class FlacInfo
       @filename
     end
 
+    # PADDING block mutators
+    #
+    def add_padding(size)
+      check_padding_size(size)
+      @forced_rewrite = true
+      new_block = Padding.from_scratch(size)
+      append_block(new_block)
+    end
+
+    def delete_padding(index, force: true)
+      pad = block_at(paddings, index, 'PADDING')
+      @forced_rewrite = true if force
+      delete_block(pad)
+    end
+
+    def resize_padding(index, size)
+      pad = block_at(paddings, index, 'PADDING')
+      check_padding_size(size)
+      @forced_rewrite = true
+      pad.resize(size)
+    end
+
+    def merge_padding
+      pads = paddings
+      raise Error, 'No padding blocks to merge' if pads.size < 2
+
+      total = pads.sum(&:block_size)
+      check_padding_size(total) # validate BEFORE changing anything
+      pads.each { |p| delete_block(p) }
+      add_padding(total)
+    end
+
+    def create_comment_block
+      new_block = VorbisComment.from_scratch
+      append_block(new_block)
+    end
+
+    # APPLICATION block mutators and writers
+    #
+    def create_application_block(app_id, payload)
+      raise Error, 'Application ID must be an unsigned 32-bit integer' unless
+        app_id.is_a?(Integer) && app_id.between?(0, 0xFFFFFFFF)
+
+      raise Error, 'Payload must be a string' unless payload.is_a?(String)
+
+      raise Error, 'Payload is too large to fit in metadata block' if payload.bytesize > 0xFFFFFF
+
+      payload = [app_id].pack('N') + payload.b
+      new_block = Application.from_scratch(payload)
+      append_block(new_block)
+    end
+
+    def delete_application(index)
+      app = block_at(applications, index, 'APPLICATION')
+      @forced_rewrite = true
+      delete_block(app)
+    end
+
+    def write_application(dest, index)
+      app = block_at(applications, index, 'APPLICATION')
+      File.binwrite(dest, app.raw_data)
+      dest
+    end
+
+    # PICTURE block mutators and writers
+    #
+    def write_picture(n, outfile)
+      raise Error, 'There is no METADATA_BLOCK_PICTURE' if pictures.empty?
+
+      picture = pictures[n] if n.is_a?(Integer) && n >= 0
+      raise Error, "Invalid index, no such PICTURE block: #{n.inspect}" if picture.nil?
+
+      base = outfile || default_picture_basename(n)
+      picture.save("#{base}.#{picture.extension}")
+    end
+
+    def delete_picture(index)
+      pic = block_at(picture, index, 'PICTURE')
+      @forced_rewrite = true
+      delete_block(pic)
+    end
+
+    def write_file_to_disk(filename)
+      same_file = File.expand_path(filename || @filename) == File.expand_path(@filename)
+      return unless dirty? || !same_file
+
+      # fit_to_original_size? resizes padding as a side effect, so it must only run when we really
+      # do write in place.
+      if same_file && !@forced_rewrite && fit_to_original_size?
+        write_in_place
+      else
+        write_tmp_file(filename)
+      end
+      reload if same_file
+      self
+    end
+
     # payload offset if the file were saved right now
     def offset_of(block)
       pos = 4                       # "fLaC"
@@ -90,67 +196,26 @@ class FlacInfo
       nil
     end
 
-    def add_padding(size)
-      raise Error 'Size must be between 0 and 16777215' if size.negative? || size > 0xFFFFFF
-
-      new_block = Padding.from_scratch(size)
-      append_block(new_block)
-    end
-
-    def delete_padding(index)
-      raise Error, "Invalid index: #{index}, no such PADDING block" if paddings.size <= index
-
-      @forced_rewrite = true
-      @blocks.delete(paddings[index])
-    end
-
-    def resize_padding(index, size)
-      raise Error, "Invalid index: #{index}, no such PADDING block" if paddings.size <= index
-
-      @forced_rewrite = true
-      pad = paddings[index]
-      pad.resize(size)
-    end
-
-    def create_comment_block
-      new_block = VorbisComment.from_scratch
-      append_block(new_block)
-    end
-
-    def create_application_block(app_id, payload)
-      if app_id == 0x41544348 # FlacFile
-        # TODO: build the correct header and prefix payload with it.
-      end
-      new_block = Application.from_scratch(app_id, payload)
-      append_block(new_block)
-    end
-
-    def write_picture(n, outfile)
-      raise Error, 'There is no METADATA_BLOCK_PICTURE' if pictures.empty?
-
-      picture = pictures[n] if n.is_a?(Integer) && n >= 0 # 1-based, as in 1.x
-      raise Error, "Invalid index, no such picture: #{n.inspect}" if picture.nil?
-
-      base = outfile || default_picture_basename(n)
-      picture.save("#{base}.#{picture.extension}")
-    end
-
-    def delete_picture(index)
-      raise Error, "Invalid index: #{index}, no such PICTURE block" if pictures.size <= index
-
-      @forced_rewrite = true
-      @blocks.delete(pictures[index])
-    end
-
-    def write_file_to_disk(filename)
-      return unless dirty? || File.expand_path(filename) != File.expand_path(@filename)
-
-      # We need to determine if we are writing in-place, or to a new file. In case of the former, we need to determine
-      # whether our metadata fits in-place before the audio frames, or whether we need a complete rewrite.
-      write_tmp_file(filename)
-    end
-
     private
+
+    def check_padding_size(size)
+      return if size.is_a?(Integer) && size.between?(0, 0xFFFFFF)
+
+      raise Error, 'Size must be an Integer between 0 and 16777215'
+    end
+
+    def block_at(list, index, name)
+      unless index.is_a?(Integer) && index.between?(0, list.size - 1)
+        raise Error, "Invalid index: #{index.inspect}, no such #{name} block"
+      end
+
+      list[index]
+    end
+
+    def delete_block(block)
+      @blocks.delete_if { |b| b.equal?(block) }
+      block
+    end
 
     def default_picture_basename(n)
       album = vorbis_comment ? vorbis_comment.tags['album'].to_s : ''
@@ -159,7 +224,8 @@ class FlacInfo
     end
 
     def sanitize_filename(name)
-      name.scrub('_').gsub(%r{[/\\[:cntrl:]]}, '_') # scrub first: tr/gsub raise on invalid UTF-8
+      # scrub first: tr/gsub raise on invalid UTF-8
+      name.scrub('_').gsub(%r{[/\\[:cntrl:]]}, '_')
     end
 
     def append_block(block)
@@ -176,14 +242,17 @@ class FlacInfo
 
       klass = BLOCK_TYPES.fetch(header.type, Unknown)
       append_block(klass.new(@io, header))
-      @io.seek(header.offset + header.block_size)   # resync, whatever the parser consumed
+      # resync to whatever the parser consumed.
+      @io.seek(header.offset + header.block_size)
       header.is_last
     end
 
     def parse_file
       stream_marker = @io.read(4)
       #  First 4 bytes must be 0x66, 0x4C, 0x61, and 0x43
-      raise ReadError, "#{@filename} does not appear to be a valid Flac file" if stream_marker != 'fLaC'
+      if stream_marker != 'fLaC'
+        raise ReadError, "#{@filename} does not appear to be a valid Flac file"
+      end
 
       last = 0
       last = read_header until last == 1
@@ -199,7 +268,7 @@ class FlacInfo
     def new_total = 4 + @blocks.sum { |b| 4 + b.block_size }
 
     # True if the metadata can be made exactly the original size.
-    def fit_to_original_size
+    def fit_to_original_size?
       slack = @frame_data_offset - new_total          # > 0: spare room, < 0: too big
       return true if slack.zero?
 
@@ -208,18 +277,33 @@ class FlacInfo
       if room >= 4
         pad.resize(room - 4)
       elsif room.zero?
-        delete_block(pad) # exactly consumed: the block disappears
+        @blocks.delete(pad) # exactly consumed: the block disappears
       else
         return false # 1-3 bytes left, or negative: can't
       end
       true
     end
 
+    # This method serializes the header and block body for all blocks currently present into a
+    # single buffer.
     def metadata_buffer
-      # The flac header 'fLaC' is included as part of the streaminfo block serialize method.
       buf = ''.b
-      @blocks.each_with_index { |b, i| buf << b.serialize(@filename, i == @blocks.size - 1 ? 1 : 0) }
+      buf << 'fLaC'
+      @blocks.each_with_index do |b, i|
+        buf << b.serialize(@filename, i == @blocks.size - 1 ? 1 : 0)
+      end
       buf
+    end
+
+    # If changes can be absorbed by a PADDING block, write the new metadata in place.
+    def write_in_place
+      # build EVERYTHING before touching the file: untouched blocks are read from it
+      block_data = metadata_buffer
+      unless block_data.bytesize == @frame_data_offset
+        raise WriteError, 'aborting write: metadata size will overwrite audio frames'
+      end
+
+      File.open(@filename, 'r+b') { |f| f.write(block_data) }
     end
 
     # If a complete re-write is necessary, using a tmpfile is the fastest/safest approach.

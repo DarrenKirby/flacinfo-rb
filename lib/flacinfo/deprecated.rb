@@ -17,7 +17,8 @@ class FlacInfo
         return if @seen[old]
 
         @seen[old] = true
-        Kernel.warn "#{old} is deprecated and will be removed in FlacInfo 3.0.0; use #{new}", uplevel: 2
+        Kernel.warn "#{old} is deprecated and will be removed in FlacInfo 3.0.0; use #{new}",
+                    uplevel: 2
       end
 
       def reset!
