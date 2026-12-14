@@ -453,9 +453,9 @@ class FlacInfo
     @flac.merge_padding
   end
 
-  # TODO
-  def add_picture
-    raise NotImplementedError
+  # Done! Just needs sanity check on user args
+  def add_picture(path, attributes = {})
+    @flac.add_picture(path, attributes)
   end
 
   # Delete a PICTURE block
@@ -548,6 +548,14 @@ class FlacInfo
   # argument is out of bounds.
   def delete_application(index: 0)
     @flac.delete_application(index)
+  end
+
+  def delete_seektable
+    @flac.delete_seektable
+  end
+
+  def delete_cuesheet(index: 0)
+    @flac.delete_cuesheet(index)
   end
 
   # :section: Deprecated methods

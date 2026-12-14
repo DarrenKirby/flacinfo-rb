@@ -4,7 +4,7 @@ class FlacInfo
   # Reads the fields a PICTURE block needs from PNG, JPEG and GIF data, with no dependencies.
   # Follows the conventions of libFLAC's own picture importer. Returns nil for anything else.
   module ImageProbe
-    Info = Struct.new(:mime_type, :width, :height, :depth, :colors, keyword_init: true)
+    Info = Struct.new(:mime_type, :width, :height, :depth, :colours, keyword_init: true)
 
     PNG_SIGNATURE = "\x89PNG\r\n\x1a\n".b
     # samples per pixel; type 3 (indexed) is handled below
@@ -23,10 +23,10 @@ class FlacInfo
       width, height, bit_depth, color_type = d.byteslice(16, 10).unpack('NNCC')
       if color_type == 3
         Info.new(mime_type: 'image/png', width: width, height: height, depth: 24,
-                 colors: png_palette_size(d))
+                 colours: png_palette_size(d))
       elsif (samples = PNG_SAMPLES[color_type])
         Info.new(mime_type: 'image/png', width: width, height: height, depth: bit_depth * samples,
-                 colors: 0)
+                 colours: 0)
       end
     end
 
@@ -61,7 +61,7 @@ class FlacInfo
 
           precision, height, width, components = d.byteslice(pos + 4, 6).unpack('CnnC')
           return Info.new(mime_type: 'image/jpeg', width: width, height: height,
-                          depth: precision * components, colors: 0)
+                          depth: precision * components, colours: 0)
         end
         pos += 2 + length
       end
@@ -73,7 +73,7 @@ class FlacInfo
 
       width, height, flags = d.byteslice(6, 5).unpack('vvC')
       Info.new(mime_type: 'image/gif', width: width, height: height, depth: 24,
-               colors: 1 << ((flags & 7) + 1))
+               colours: 1 << ((flags & 7) + 1))
     end
   end
 end

@@ -48,26 +48,10 @@ class FlacInfo
       parse_application(io)
     end
 
-    # def initialize(io, header, payload: nil)
-    #   super(header)
-    #   @io = io
-    #   @payload = payload
-    #   parse_application
-    # end
-
     def self.from_scratch(payload)
       header = FakeHeader.new(type: 2, block_size: payload.bytesize, offset: nil)
       new(StringIO.new(payload), header, payload: payload)
     end
-
-    # def self.from_scratch(payload)
-    #   @dirty = true
-    #   # Type 2 is APPLICATION
-    #   header = FakeHeader.new(type: 2, block_size: payload.bytesize, offset: nil)
-    #   @io = StringIO.new(payload, 'r')
-    #
-    #   new(@io, header, payload: payload)
-    # end
 
     def flac_file?
       @id == '41544348'

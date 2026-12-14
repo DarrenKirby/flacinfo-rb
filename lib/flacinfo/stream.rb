@@ -87,6 +87,20 @@ class FlacInfo
       @filename
     end
 
+    # SEEKTABLE block mutators
+    #
+    def delete_seektable
+      delete_block(seektable)
+    end
+
+    # CUESHEET block mutators
+    #
+    def delete_cuesheet(index)
+      cs = block_at(cuesheets, index, 'CUESHEET')
+      @forced_rewrite = true
+      delete_block(cs)
+    end
+
     # PADDING block mutators
     #
     def add_padding(size)
@@ -160,13 +174,27 @@ class FlacInfo
       raise Error, "Invalid index, no such PICTURE block: #{n.inspect}" if picture.nil?
 
       base = outfile || default_picture_basename(n)
-      picture.save("#{base}.#{picture.extension}")
+      picture.save_pic_to_disk("#{base}.#{picture.extension}", @filename)
     end
 
     def delete_picture(index)
       pic = block_at(picture, index, 'PICTURE')
       @forced_rewrite = true
       delete_block(pic)
+    end
+
+    def add_picture(path, attributes)
+      # We need to store the path to the image to embed, so we use source_offset as it is
+      # meaningless/unused for a newly-created PICTURE block.
+      attributes[:source_offset] = path
+      attributes[:raw_data_length] = File.size(path)
+      # TODO: sanity check user args
+      # ie: ensure
+      # * all numeric args fit in 32-bit unsigned
+      # * description is valid UTF-8
+      # * mime-type is valid ASCII
+      new_block = Picture.from_scratch(attributes)
+      append_block(new_block)
     end
 
     def write_file_to_disk(filename)

@@ -4,22 +4,23 @@ require_relative '../block'
 require_relative '../tags'
 
 class FlacInfo
-  # This block is for storing a list of human-readable name/value pairs. Values are encoded using UTF-8. It is an
-  # implementation of the Vorbis comment specification (without the framing bit). This is the only officially supported
-  # tagging mechanism in FLAC. There may be only one VORBIS_COMMENT block in a stream. In some external documentation,
-  # Vorbis comments are called FLAC tags to lessen confusion.
+  # This block is for storing a list of human-readable name/value pairs. Values are encoded using
+  # UTF-8. It is an implementation of the Vorbis comment specification (without the framing bit).
+  # This is the only officially supported tagging mechanism in FLAC. There may be only one
+  # VORBIS_COMMENT block in a stream. In some external documentation, Vorbis comments are called
+  # FLAC tags to lessen confusion.
   class VorbisComment < Block
     attr_reader :vendor_tag
 
     BLOCK_NAME = 'VORBIS_COMMENT'
-    FIELDS = %w[offset block_size vendor_tag comment tags].freeze
+    FIELDS = %w[offset block_size vendor_tag comment].freeze
 
-    def initialize(io, header, new_block: false)
+    def initialize(io, header)
       super(header)
       @comment = []
-      #@new = new_block
 
-      if new_block
+      # If io is nil, we've a new block, not in the file.
+      if io.nil?
         @vendor_tag = "FlacInfo-rb version #{FLAC_INFO_VERSION}"
         @dirty = true
         @block_size = comments_payload_size
@@ -30,7 +31,7 @@ class FlacInfo
 
     def self.from_scratch
       header = FakeHeader.new(type: 4, block_size: 0, offset: nil)
-      new(nil, header, new_block: true)
+      new(nil, header)
     end
 
     # Read-only: a frozen copy (the strings inside are frozen too).
@@ -39,9 +40,12 @@ class FlacInfo
     end
 
     # A live Hash-like view of the comments; a block is always its own source.
-    def tags
-      @tags ||= Tags.new(Tags::BlockSource.new(self))
-    end
+    # FIXME: commented this out
+    # and removed tags from FIELDS, as tags are semantically separate from the vorbis_comment block.
+    # 'tags' should only be accessible via stream class.
+    # def tags
+    #   @tags ||= Tags.new(Tags::BlockSource.new(self))
+    # end
 
     # :nodoc: For FlacInfo::Tags only.
     def modify_comments!
@@ -74,7 +78,7 @@ class FlacInfo
     rescue ReadError
       raise
     rescue StandardError => e
-      raise ReadError, "Could not parse METADATA_BLOCK_VORBIS_COMMENT: #{e.message}"
+      raise ReadError, "Could not parse VORBIS_COMMENT block: #{e.message}"
     end
 
     def build_vorbis_comment_block
@@ -84,7 +88,7 @@ class FlacInfo
       @comment.each { |c| payload << [c.bytesize].pack('V') << c.b }
       payload
     rescue StandardError => e
-      raise WriteError, "Could not build METADATA_BLOCK_VORBIS_COMMENT: #{e.message}"
+      raise WriteError, "Could not build VORBIS_COMMENT block: #{e.message}"
     end
   end
 end
