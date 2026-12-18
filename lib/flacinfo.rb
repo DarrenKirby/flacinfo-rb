@@ -16,7 +16,6 @@
 # The Vorbis Comment spec is at:
 # - http://www.xiph.org/vorbis/doc/v-comment.html
 
-require_relative 'flacinfo/version'
 require_relative 'flacinfo/errors'
 require_relative 'flacinfo/block_header'
 require_relative 'flacinfo/block'
@@ -223,6 +222,15 @@ class FlacInfo
   def initialize(filename)
     @filename = filename
     parse_flac_meta_blocks
+  end
+
+  # Return an array of all blocks present in the flac.
+  #
+  # :call-seq:
+  #   blocks    -> array
+  #
+  def blocks
+    @flac.blocks
   end
 
   # :section: Tags
@@ -453,7 +461,38 @@ class FlacInfo
     @flac.merge_padding
   end
 
-  # Done! Just needs sanity check on user args
+  # Add a PICTURE block (embed an image)
+  #
+  # :call-seq:
+  #   add_picture(path)
+  #   add_picture(path, attributes = {})
+  #
+  # Adds a PICTURE block to the flac file. The only manditory argument is the path to the picture
+  # file, however, for best results, more arguments *should* be passed in the `attributes` hash.
+  # These arguments need to have specific keys, which are:
+  # * `:type_int` - An integer from 0 to 20 inclusive, denoting the semantic picture type.
+  # * `:description_string` - UTF-8 text that describes the image.
+  # * `:mime_type` - ASCII text that denotes the image's mime type.
+  # * `:colour_depth` - a 32 bit integer that denotes the The color depth of the picture.
+  # * `:n_colours` - a 32 bit integer that denotes indexed-color pictures (e.g. GIF).
+  # * `:width` - a 32 bit integer, image hieght in pixels.
+  # * `:height` - a 32 bit integer, image width in pixels.
+  #
+  # All numeric args must fit in an unsigned 32-bit integer type, which means a minimum value of 0,
+  # and a maximum value of 4,294,967,295. The default if a numeric arg is not passed is 0. The two
+  # string arguments are not bounded by size, and if not passed they default to '', the empty
+  # string. At a high level, it is important to note that these values are not used by the flac file
+  # directly, rather, they are possibly used by third-party hardware and software that supports flac
+  # format, when displaying the images in thier interfaces. It is on the user to ensure valid values
+  # are passed for their specific use case.
+  #
+  # FlacInfo directly supports three image types: jpg, png, and gif. If `path` leads to one of these
+  # image types, then `:mime_type`, `:colour_depth`, `:n_colours`, `:width`, and `:height` will be
+  # populated automatically by code that sniffs the image's headers. For all other image types,
+  # these values should be passed manually.
+  #
+  # Raises FlacInfo::Error if path is invalid/inaccessible, or if one of the passed hash keys does
+  # not conform to one of the listed types above.
   def add_picture(path, attributes = {})
     @flac.add_picture(path, attributes)
   end
@@ -550,10 +589,27 @@ class FlacInfo
     @flac.delete_application(index)
   end
 
+  # Delete a SEEKTABLE block
+  #
+  # :call-seq:
+  #   delete_seektable()                    -> Seektable
+  #
+  # Deletes the SEEKTABLE block from the block array. Raises FlacInfo::Error if a SEEKTABLE block is
+  # not present.
   def delete_seektable
     @flac.delete_seektable
   end
 
+  # Delete a CUESHEET block
+  #
+  # :call-seq:
+  #   delete_cuesheet()                    -> Cuesheet
+  #   delete_cuesheet(index: int)          -> Cuesheet
+  #
+  # With no arguments, the first CUESHEET block is deleted from the block array. An optional
+  # `index` argument may be passed to indicate which CUESHEET block to delete in case of
+  # multiples. Raises FlacInfo::Error if a CUESHEET block is not present, or if the `index`
+  # argument is out of bounds.
   def delete_cuesheet(index: 0)
     @flac.delete_cuesheet(index)
   end

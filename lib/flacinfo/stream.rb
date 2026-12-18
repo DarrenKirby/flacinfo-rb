@@ -30,17 +30,16 @@ class FlacInfo
       self
     end
 
-    # This block must be present at position 0.
+    # Metadata block accessors.
+    #
     def streaminfo
       @blocks.find { |b| b.is_a?(Streaminfo) }
     end
 
-    # These blocks can occur 0 or 1 time.
     def seektable
       @blocks.find { |b| b.is_a?(Seektable) }
     end
 
-    # These blocks can occur 0 or more times.
     def cuesheet
       cuesheets.first
     end
@@ -49,12 +48,10 @@ class FlacInfo
       @blocks.grep(Cuesheet)
     end
 
-    # This block can occur 0 or 1 time.
     def vorbis_comment
       @blocks.find { |b| b.is_a?(VorbisComment) }
     end
 
-    # These blocks may occur 0 or more times.
     def applications
       @blocks.grep(Application)
     end
@@ -86,6 +83,8 @@ class FlacInfo
     def path
       @filename
     end
+
+    # End metadata block accessors.
 
     # SEEKTABLE block mutators
     #
@@ -186,17 +185,47 @@ class FlacInfo
     def add_picture(path, attributes)
       # We need to store the path to the image to embed, so we use source_offset as it is
       # meaningless/unused for a newly-created PICTURE block.
+      raise Error, 'path must be a string' unless path.is_a?(String)
+
       attributes[:source_offset] = path
       attributes[:raw_data_length] = File.size(path)
-      # TODO: sanity check user args
-      # ie: ensure
-      # * all numeric args fit in 32-bit unsigned
-      # * description is valid UTF-8
-      # * mime-type is valid ASCII
+      # Sanity check user args:
+      # * all numeric args fit in 32-bit unsigned (we don't care if they are valid)
+      # * description is valid UTF-8, mime_type is valid ASCII.
+      if attributes.key?(:description_string)
+        unless attributes[:description_string].dup.force_encoding(Encoding::UTF_8).valid_encoding?
+          raise Error, 'Description string must be UTF-8 characters'
+        end
+      end
+
+      if attributes.key?(:mime_type)
+        unless attributes[:mime_type].dup.force_encoding(Encoding::ASCII).valid_encoding?
+          raise Error, 'Mime type must be ASCII characters'
+        end
+      end
+
+      %i[type_int colour_depth n_colours width height].each do |k|
+        next unless attributes.key?(k)
+        unless attributes[k].is_a?(Integer) && attributes[k] >= 0 && attributes[k] <= 4_294_967_295
+          raise Error, "#{k} must be between 0 and 4,294,967,295"
+        end
+
+        # Emit a warning if image type is not valid.
+        if k == :type_int && attributes[k].negative? && attributes[k] > 20
+          Kernel.warn "Passing invalid value for #{k}: #{attributes[k]}"
+        end
+      end
+
+      # Build and return the new PICTURE block.
       new_block = Picture.from_scratch(attributes)
       append_block(new_block)
     end
 
+    # End block writer/mutator methods.
+
+    # Write the flac file back to disk. We first try to write the changes in place if the padding
+    # allows, and a forced-rewrite was not triggered. Otherwise, if a new file was specified, or the
+    # full-rewrite is necessary, we write to a tmpfile then move to the specified path.
     def write_file_to_disk(filename)
       same_file = File.expand_path(filename || @filename) == File.expand_path(@filename)
       return unless dirty? || !same_file
@@ -212,11 +241,11 @@ class FlacInfo
       self
     end
 
-    # payload offset if the file were saved right now
+    # Return updated payload offset for the current in-memory view.
     def offset_of(block)
-      pos = 4                       # "fLaC"
+      pos = 4                       # Count "fLaC" stream marker.
       @blocks.each do |b|
-        pos += 4                    # block header
+        pos += 4                    # Count block header.
         return pos if b.equal?(block)
 
         pos += b.block_size
